@@ -1,0 +1,14 @@
+{
+    "configurations": [
+        {
+            "name": ".NET Debug",
+            "type": "coreclr",
+            "request": "launch",
+            "program": "${workspaceFolder}/bin/Debug/net10.0/FitFileReader.dll",
+            "args": ["~/Downloads/Fit/2026-02-05-11-53-53.fit"],
+            "cwd": "${workspaceFolder}",
+            "stopAtEntry": false,
+            "console": "internalConsole"
+        }
+    ]
+}

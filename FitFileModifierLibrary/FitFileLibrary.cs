@@ -541,12 +541,10 @@ namespace FitFileModifierLibrary
 
             await ConsoleMessageEvent?.Invoke(this, $"Session:      Avg Speed {newSession.GetAvgSpeed()} Distance: {newSession.GetTotalDistance()}");
             
-            await ConsoleMessageEvent?.Invoke(this, $"Added Laps  {newLaps.Count}"); 
             #region -- Add the Messages that are not Record types -- 
-            newMessage.AddRange(newLaps);
-            await ConsoleMessageEvent?.Invoke(this, $"Added Laps  {newLaps.Count}"); 
-            newMessage.AddRange(fitGarmin.Messages.Events);
-            await ConsoleMessageEvent?.Invoke(this, $"Added Events {fitGarmin.Messages.Events.Count}"); 
+
+            newMessage.AddRange(fitGarmin.Messages.Events); 
+            await ConsoleMessageEvent?.Invoke(this, $"Added Events {fitGarmin.Messages.Events.Count}");
             newMessage.AddRange(fitGarmin.Messages.ClimbPros);
             await ConsoleMessageEvent?.Invoke(this, $"Addded Climb Pros {fitGarmin.Messages.ClimbPros.Count}"); 
             newMessage.AddRange(fitGarmin.Messages.HeartRateVariabilites);
@@ -555,15 +553,14 @@ namespace FitFileModifierLibrary
             await ConsoleMessageEvent?.Invoke(this, $"Added Heart Rates {fitGarmin.Messages.HeartRates.Count}");
             newMessage.AddRange(fitGarmin.Messages.SegmentLaps);
             await ConsoleMessageEvent?.Invoke(this, $"Added Segment Laps {fitGarmin.Messages.SegmentLaps.Count}");
-            newMessage.AddRange(fitGarmin.Messages.DeviceInfos);
-            await ConsoleMessageEvent?.Invoke(this, $"Added Device Infos {fitGarmin.Messages.DeviceInfos.Count}"); 
+
             #endregion
             
             var messageInNewFile = newMessage.OrderBy(m => m.GetFieldValue("Timestamp")).ToList();
-            await ConsoleMessageEvent?.Invoke(this, "Sorted Messages");
+            await ConsoleMessageEvent?.Invoke(this, $"Sorted Messages {messageInNewFile.Count}");
 
             bool processWorkoutSection = true; 
-            write_to_memory: 
+           
             // Create the output stream, this can be any type of stream, including a file or memory stream. Must have read/write access
             MemoryStream memoryStream = new MemoryStream(); 
 
@@ -577,9 +574,28 @@ namespace FitFileModifierLibrary
             // Write the messages to the file, in the proper sequence
             encoder.Write(fitGarmin.Messages.FileId);
             // encoder.Write(fileIdMessage);
-            await ConsoleMessageEvent?.Invoke(this, "Writing File Id"); 
+            await ConsoleMessageEvent?.Invoke(this, "Writing File Id");
+            
+            foreach (var di in fitGarmin.Messages.DeviceInfos)
+            {
+                encoder.Write(di);
+            }
+            await ConsoleMessageEvent?.Invoke(this, $"Added Device Infos {fitGarmin.Messages.DeviceInfos.Count}");
+            if (fitGarmin.Messages.DeviceSettings != null)
+            {
+                encoder.Write(fitGarmin.Messages.DeviceSettings);
+                await ConsoleMessageEvent?.Invoke(this, "Writing Device Settings"); 
+            } 
+            
             encoder.Write(fitGarmin.Messages.UserProfile);
-            await ConsoleMessageEvent?.Invoke(this, "Writing User Profile"); 
+            await ConsoleMessageEvent?.Invoke(this, "Writing User Profile");
+
+            if (fitGarmin.Messages.Sport != null)
+            {
+                encoder.Write(fitGarmin.Messages.Sport); 
+                await ConsoleMessageEvent?.Invoke(this, "Writing Sport");
+            }
+
             encoder.Write(fitGarmin.Messages.ZonesTarget);
             await ConsoleMessageEvent?.Invoke(this, "Writing Zone Targets"); 
 
@@ -590,12 +606,11 @@ namespace FitFileModifierLibrary
                 encoder.Write(fitGarmin.Messages.TrainingFile);
                 await ConsoleMessageEvent?.Invoke(this, "Writing Training File");
             }
-            
-            if(fitGarmin.Messages.Workout != null) { 
+            if (fitGarmin.Messages.Workout != null) { 
                 encoder.Write(fitGarmin.Messages.Workout);
                 await ConsoleMessageEvent?.Invoke(this, "Wrote Workout"); 
             } 
-            if(fitGarmin.Messages.WorkoutSteps != null) { 
+            if (fitGarmin.Messages.WorkoutSteps != null) { 
                 await ConsoleMessageEvent?.Invoke(this, $"Starting to write Workout steps {fitGarmin.Messages.WorkoutSteps.Count}"); 
                 int intCount = 0;
                 
@@ -603,7 +618,6 @@ namespace FitFileModifierLibrary
                 {
                     encoder.Write(ws);
                 }
-                
             }
             
             #endregion 
@@ -614,7 +628,8 @@ namespace FitFileModifierLibrary
                 encoder.Write(message);
             }   
             await ConsoleMessageEvent?.Invoke(this, "Finished Writing Messages"); 
-
+            encoder.Write(newLaps);
+            await ConsoleMessageEvent?.Invoke(this, $"Writing Laps  {newLaps.Count}");
             encoder.Write(newSession);
             await ConsoleMessageEvent?.Invoke(this, "Wrote Session"); 
             encoder.Write(fitGarmin.Messages.Activity);

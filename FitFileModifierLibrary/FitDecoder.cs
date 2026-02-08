@@ -86,6 +86,7 @@ namespace FitFileModifierLibrary
             mesgBroadcaster.SportMesgEvent += OnSportMesg;
             mesgBroadcaster.TrainingFileMesgEvent += OnTrainingFileMesgEvent;
             mesgBroadcaster.SoftwareMesgEvent += OnSoftwareMesgEvent;
+            mesgBroadcaster.DeviceSettingsMesgEvent += OnDeviceSettingsMesgEvent; 
             // Decode the FIT File
             try
             {
@@ -269,6 +270,12 @@ namespace FitFileModifierLibrary
         {
             DisplayRecordType("Software");
             Messages.Software =  (SoftwareMesg)e.mesg;
+        }
+
+        private void OnDeviceSettingsMesgEvent(object sender, MesgEventArgs e)
+        {
+            DisplayRecordType("DeviceSettings");
+            Messages.DeviceSettings = (DeviceSettingsMesg)e.mesg;
         }
     }
 

@@ -14,7 +14,7 @@
           "MongoDB.Driver": "3.4.2",
           "Pomelo.EntityFrameworkCore.MySql": "8.0.2",
           "Swashbuckle.AspNetCore": "6.4.0",
-          "Dynastream.Fit.Portable": "21.171.0.0"
+          "Dynastream.Fit.Portable": "21.188.0.0"
         },
         "runtime": {
           "FitFileModifier.dll": {}
@@ -274,11 +274,11 @@
           }
         }
       },
-      "Dynastream.Fit.Portable/21.171.0.0": {
+      "Dynastream.Fit.Portable/21.188.0.0": {
         "runtime": {
           "Dynastream.Fit.Portable.dll": {
-            "assemblyVersion": "21.171.0.0",
-            "fileVersion": "21.171.0.0"
+            "assemblyVersion": "21.188.0.0",
+            "fileVersion": "21.188.0.0"
           }
         }
       }
@@ -470,7 +470,7 @@
       "serviceable": false,
       "sha512": ""
     },
-    "Dynastream.Fit.Portable/21.171.0.0": {
+    "Dynastream.Fit.Portable/21.188.0.0": {
       "type": "reference",
       "serviceable": false,
       "sha512": ""

@@ -40,6 +40,7 @@ namespace FitFileModifierLibrary
         public SportMesg Sport; 
         public TrainingFileMesg TrainingFile;
         public SoftwareMesg Software;
+        public DeviceSettingsMesg DeviceSettings;
         public FitMessages()
         {
         }

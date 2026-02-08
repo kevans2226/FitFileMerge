@@ -15,7 +15,7 @@ class Program
 
         string fitFilePath = args[0];
 
-        if (!File.Exists(fitFilePath))
+        if (!System.IO.File.Exists(fitFilePath))
         {
             Console.WriteLine("File not found.");
             return;
@@ -34,7 +34,7 @@ class Program
             sequence++;
             string name = e.mesg.Name;
 
-            Console.WriteLine($"{sequence:00000}: DATA       {name}");
+            //Console.WriteLine($"{sequence:00000}: DATA       {name}");
 
             if (!messageCounts.ContainsKey(name))
                 messageCounts[name] = 0;
@@ -45,9 +45,10 @@ class Program
         decode.MesgDefinitionEvent += (sender, e) =>
         {
             sequence++;
-            string name = e.mesg.Name;
+            Console.WriteLine($"{e}"); 
+            // string name = e.mesg.Name;
 
-            Console.WriteLine($"{sequence:00000}: DEFINITION {name}");
+            // Console.WriteLine($"{sequence:00000}: DEFINITION {name}");
         };
 
         if (!decode.IsFIT(fitStream))
@@ -58,7 +59,7 @@ class Program
 
         fitStream.Position = 0;
 
-        decode.Read(fitStream, broadcaster);
+        decode.Read(fitStream);
 
         Console.WriteLine("\n=== Message Counts ===");
         foreach (var kvp in messageCounts)

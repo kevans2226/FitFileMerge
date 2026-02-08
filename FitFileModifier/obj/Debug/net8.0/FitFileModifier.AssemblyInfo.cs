@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FitFileModifier")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+27218c06f4cd22af076cccc996ece8c8c7c139af")]
 [assembly: System.Reflection.AssemblyProductAttribute("FitFileModifier")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FitFileModifier")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

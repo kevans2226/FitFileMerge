@@ -1,0 +1,50 @@
+{
+  "runtimeTarget": {
+    "name": ".NETCoreApp,Version=v6.0",
+    "signature": ""
+  },
+  "compilationOptions": {},
+  "targets": {
+    ".NETCoreApp,Version=v6.0": {
+      "FitFileModifierConsole/1.0.0": {
+        "dependencies": {
+          "FitFileModifierLibrary": "1.0.0",
+          "Dynastream.Fit.Portable": "1.0.0.30744"
+        },
+        "runtime": {
+          "FitFileModifierConsole.dll": {}
+        }
+      },
+      "FitFileModifierLibrary/1.0.0": {
+        "runtime": {
+          "FitFileModifierLibrary.dll": {}
+        }
+      },
+      "Dynastream.Fit.Portable/1.0.0.30744": {
+        "runtime": {
+          "Dynastream.Fit.Portable.dll": {
+            "assemblyVersion": "1.0.0.30744",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      }
+    }
+  },
+  "libraries": {
+    "FitFileModifierConsole/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "FitFileModifierLibrary/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Dynastream.Fit.Portable/1.0.0.30744": {
+      "type": "reference",
+      "serviceable": false,
+      "sha512": ""
+    }
+  }
+}

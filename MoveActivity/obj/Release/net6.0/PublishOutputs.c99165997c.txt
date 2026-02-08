@@ -1,0 +1,9 @@
+/tmp/MoveActivity/MoveActivity
+/tmp/MoveActivity/MoveActivity.dll
+/tmp/MoveActivity/MoveActivity.deps.json
+/tmp/MoveActivity/MoveActivity.runtimeconfig.json
+/tmp/MoveActivity/MoveActivity.pdb
+/tmp/MoveActivity/Dynastream.Fit.Portable.dll
+/tmp/MoveActivity/FitFileModifierLibrary.dll
+/tmp/MoveActivity/FitFileModifierLibrary.pdb
+/tmp/MoveActivity/Dynastream.Fit.Portable.pdb

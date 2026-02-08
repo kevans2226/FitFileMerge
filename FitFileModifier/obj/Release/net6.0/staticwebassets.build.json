@@ -1,0 +1,39 @@
+{
+  "Version": 1,
+  "Hash": "xlzp3o41dPa18Lupv4L9ySbMtYahXZ0v0GihRJNBTio=",
+  "Source": "FitFileModifier",
+  "BasePath": "_content/FitFileModifier",
+  "Mode": "Default",
+  "ManifestType": "Build",
+  "ReferencedProjectsConfiguration": [],
+  "DiscoveryPatterns": [
+    {
+      "Name": "FitFileModifier/wwwroot",
+      "Source": "FitFileModifier",
+      "ContentRoot": "/Users/keithevans/Projects/FitFileModifier/FitFileModifier/wwwroot/",
+      "BasePath": "_content/FitFileModifier",
+      "Pattern": "**"
+    }
+  ],
+  "Assets": [
+    {
+      "Identity": "/Users/keithevans/Projects/FitFileModifier/FitFileModifier/wwwroot/index.html",
+      "SourceId": "FitFileModifier",
+      "SourceType": "Discovered",
+      "ContentRoot": "/Users/keithevans/Projects/FitFileModifier/FitFileModifier/wwwroot/",
+      "BasePath": "_content/FitFileModifier",
+      "RelativePath": "index.html",
+      "AssetKind": "All",
+      "AssetMode": "All",
+      "AssetRole": "Primary",
+      "AssetMergeBehavior": "PreferTarget",
+      "AssetMergeSource": "",
+      "RelatedAsset": "",
+      "AssetTraitName": "",
+      "AssetTraitValue": "",
+      "CopyToOutputDirectory": "Never",
+      "CopyToPublishDirectory": "PreserveNewest",
+      "OriginalItemSpec": "wwwroot/index.html"
+    }
+  ]
+}

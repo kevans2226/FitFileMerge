@@ -1,0 +1,40 @@
+/Users/keithevans/Projects/FitFileModifier/MoveActivity/bin/Debug/net6.0/MoveActivity
+/Users/keithevans/Projects/FitFileModifier/MoveActivity/bin/Debug/net6.0/MoveActivity.deps.json
+/Users/keithevans/Projects/FitFileModifier/MoveActivity/bin/Debug/net6.0/MoveActivity.runtimeconfig.json
+/Users/keithevans/Projects/FitFileModifier/MoveActivity/bin/Debug/net6.0/MoveActivity.dll
+/Users/keithevans/Projects/FitFileModifier/MoveActivity/bin/Debug/net6.0/MoveActivity.pdb
+/Users/keithevans/Projects/FitFileModifier/MoveActivity/bin/Debug/net6.0/FitFileModifierLibrary.dll
+/Users/keithevans/Projects/FitFileModifier/MoveActivity/bin/Debug/net6.0/Dynastream.Fit.Portable.dll
+/Users/keithevans/Projects/FitFileModifier/MoveActivity/bin/Debug/net6.0/FitFileModifierLibrary.pdb
+/Users/keithevans/Projects/FitFileModifier/MoveActivity/bin/Debug/net6.0/Dynastream.Fit.Portable.pdb
+/Users/keithevans/Projects/FitFileModifier/MoveActivity/obj/Debug/net6.0/MoveActivity.csproj.AssemblyReference.cache
+/Users/keithevans/Projects/FitFileModifier/MoveActivity/obj/Debug/net6.0/MoveActivity.GeneratedMSBuildEditorConfig.editorconfig
+/Users/keithevans/Projects/FitFileModifier/MoveActivity/obj/Debug/net6.0/MoveActivity.AssemblyInfoInputs.cache
+/Users/keithevans/Projects/FitFileModifier/MoveActivity/obj/Debug/net6.0/MoveActivity.AssemblyInfo.cs
+/Users/keithevans/Projects/FitFileModifier/MoveActivity/obj/Debug/net6.0/MoveActivity.csproj.CoreCompileInputs.cache
+/Users/keithevans/Projects/FitFileModifier/MoveActivity/obj/Debug/net6.0/MoveActivity.csproj.CopyComplete
+/Users/keithevans/Projects/FitFileModifier/MoveActivity/obj/Debug/net6.0/MoveActivity.dll
+/Users/keithevans/Projects/FitFileModifier/MoveActivity/obj/Debug/net6.0/refint/MoveActivity.dll
+/Users/keithevans/Projects/FitFileModifier/MoveActivity/obj/Debug/net6.0/MoveActivity.pdb
+/Users/keithevans/Projects/FitFileModifier/MoveActivity/obj/Debug/net6.0/MoveActivity.genruntimeconfig.cache
+/Users/keithevans/Projects/FitFileModifier/MoveActivity/obj/Debug/net6.0/ref/MoveActivity.dll
+/Users/keithevans/Library/Mobile Documents/com~apple~CloudDocs/Projects/FitFileModifier/MoveActivity/bin/Debug/net6.0/MoveActivity
+/Users/keithevans/Library/Mobile Documents/com~apple~CloudDocs/Projects/FitFileModifier/MoveActivity/bin/Debug/net6.0/MoveActivity.deps.json
+/Users/keithevans/Library/Mobile Documents/com~apple~CloudDocs/Projects/FitFileModifier/MoveActivity/bin/Debug/net6.0/MoveActivity.runtimeconfig.json
+/Users/keithevans/Library/Mobile Documents/com~apple~CloudDocs/Projects/FitFileModifier/MoveActivity/bin/Debug/net6.0/MoveActivity.dll
+/Users/keithevans/Library/Mobile Documents/com~apple~CloudDocs/Projects/FitFileModifier/MoveActivity/bin/Debug/net6.0/MoveActivity.pdb
+/Users/keithevans/Library/Mobile Documents/com~apple~CloudDocs/Projects/FitFileModifier/MoveActivity/bin/Debug/net6.0/Dynastream.Fit.Portable.dll
+/Users/keithevans/Library/Mobile Documents/com~apple~CloudDocs/Projects/FitFileModifier/MoveActivity/bin/Debug/net6.0/FitFileModifierLibrary.dll
+/Users/keithevans/Library/Mobile Documents/com~apple~CloudDocs/Projects/FitFileModifier/MoveActivity/bin/Debug/net6.0/FitFileModifierLibrary.pdb
+/Users/keithevans/Library/Mobile Documents/com~apple~CloudDocs/Projects/FitFileModifier/MoveActivity/bin/Debug/net6.0/Dynastream.Fit.Portable.pdb
+/Users/keithevans/Library/Mobile Documents/com~apple~CloudDocs/Projects/FitFileModifier/MoveActivity/obj/Debug/net6.0/MoveActivity.csproj.AssemblyReference.cache
+/Users/keithevans/Library/Mobile Documents/com~apple~CloudDocs/Projects/FitFileModifier/MoveActivity/obj/Debug/net6.0/MoveActivity.GeneratedMSBuildEditorConfig.editorconfig
+/Users/keithevans/Library/Mobile Documents/com~apple~CloudDocs/Projects/FitFileModifier/MoveActivity/obj/Debug/net6.0/MoveActivity.AssemblyInfoInputs.cache
+/Users/keithevans/Library/Mobile Documents/com~apple~CloudDocs/Projects/FitFileModifier/MoveActivity/obj/Debug/net6.0/MoveActivity.AssemblyInfo.cs
+/Users/keithevans/Library/Mobile Documents/com~apple~CloudDocs/Projects/FitFileModifier/MoveActivity/obj/Debug/net6.0/MoveActivity.csproj.CoreCompileInputs.cache
+/Users/keithevans/Library/Mobile Documents/com~apple~CloudDocs/Projects/FitFileModifier/MoveActivity/obj/Debug/net6.0/MoveActi.658F58E6.Up2Date
+/Users/keithevans/Library/Mobile Documents/com~apple~CloudDocs/Projects/FitFileModifier/MoveActivity/obj/Debug/net6.0/MoveActivity.dll
+/Users/keithevans/Library/Mobile Documents/com~apple~CloudDocs/Projects/FitFileModifier/MoveActivity/obj/Debug/net6.0/refint/MoveActivity.dll
+/Users/keithevans/Library/Mobile Documents/com~apple~CloudDocs/Projects/FitFileModifier/MoveActivity/obj/Debug/net6.0/MoveActivity.pdb
+/Users/keithevans/Library/Mobile Documents/com~apple~CloudDocs/Projects/FitFileModifier/MoveActivity/obj/Debug/net6.0/MoveActivity.genruntimeconfig.cache
+/Users/keithevans/Library/Mobile Documents/com~apple~CloudDocs/Projects/FitFileModifier/MoveActivity/obj/Debug/net6.0/ref/MoveActivity.dll

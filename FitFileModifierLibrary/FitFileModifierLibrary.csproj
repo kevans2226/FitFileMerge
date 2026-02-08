@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Remove="Dynastream.Fit.Portable" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="Dynastream.Fit.Portable">
+      <HintPath>/Users/keithevans/Downloads/FitSDKRelease_21.171.00/cs/Dynastream.Fit.Portable.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="/Users/keithevans/Downloads/FitSDKRelease_21.171.00/cs/Dynastream.Fit.Portable.dll">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+</Project>

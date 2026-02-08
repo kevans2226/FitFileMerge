@@ -1,0 +1,25 @@
+{
+  "Files": [
+    {
+      "Id": "/Users/keithevans/Library/Mobile Documents/com~apple~CloudDocs/Projects/FitFileModifier/FitFileModifier/wwwroot/index.html",
+      "PackagePath": "staticwebassets/index.html"
+    },
+    {
+      "Id": "obj/Release/net7.0/staticwebassets/msbuild.FitFileModifier.Microsoft.AspNetCore.StaticWebAssets.props",
+      "PackagePath": "build\\Microsoft.AspNetCore.StaticWebAssets.props"
+    },
+    {
+      "Id": "obj/Release/net7.0/staticwebassets/msbuild.build.FitFileModifier.props",
+      "PackagePath": "build\\FitFileModifier.props"
+    },
+    {
+      "Id": "obj/Release/net7.0/staticwebassets/msbuild.buildMultiTargeting.FitFileModifier.props",
+      "PackagePath": "buildMultiTargeting\\FitFileModifier.props"
+    },
+    {
+      "Id": "obj/Release/net7.0/staticwebassets/msbuild.buildTransitive.FitFileModifier.props",
+      "PackagePath": "buildTransitive\\FitFileModifier.props"
+    }
+  ],
+  "ElementsToRemove": []
+}

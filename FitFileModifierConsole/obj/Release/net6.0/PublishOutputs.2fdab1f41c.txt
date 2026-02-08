@@ -1,0 +1,9 @@
+/tmp/FitFileModifierConsole/FitFileModifierConsole
+/tmp/FitFileModifierConsole/FitFileModifierConsole.dll
+/tmp/FitFileModifierConsole/FitFileModifierConsole.deps.json
+/tmp/FitFileModifierConsole/FitFileModifierConsole.runtimeconfig.json
+/tmp/FitFileModifierConsole/FitFileModifierConsole.pdb
+/tmp/FitFileModifierConsole/Dynastream.Fit.Portable.dll
+/tmp/FitFileModifierConsole/FitFileModifierLibrary.dll
+/tmp/FitFileModifierConsole/FitFileModifierLibrary.pdb
+/tmp/FitFileModifierConsole/Dynastream.Fit.Portable.pdb

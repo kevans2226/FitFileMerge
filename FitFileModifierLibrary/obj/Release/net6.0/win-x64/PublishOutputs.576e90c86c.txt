@@ -1,0 +1,5 @@
+/tmp/MoveActivity/FitFileModifierLibrary.dll
+/tmp/MoveActivity/FitFileModifierLibrary.deps.json
+/tmp/MoveActivity/FitFileModifierLibrary.pdb
+/tmp/MoveActivity/Dynastream.Fit.Portable.dll
+/tmp/MoveActivity/Dynastream.Fit.Portable.pdb

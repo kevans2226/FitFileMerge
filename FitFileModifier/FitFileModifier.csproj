@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
@@ -15,12 +15,14 @@
   </ItemGroup>
 
    <ItemGroup>
-    <Reference Include="Dynastream.Fit.Portable">
-      <HintPath>/Users/keithevans/Downloads/FitSDKRelease_21.188.00/cs/Dynastream.Fit.Portable.dll</HintPath>
-    </Reference>
+       <PackageReference Include="Garmin.FIT.Sdk" Version="21.214.0" />
+<!--    <Reference Include="Dynastream.Fit.Portable">-->
+<!--      <HintPath>/Users/keithevans/Downloads/FitSDKRelease_21.188.00/cs/Dynastream.Fit.Portable.dll</HintPath>-->
+<!--    </Reference>-->
   </ItemGroup>
 
 <ItemGroup>
     <ProjectReference Include="..\FitFileModifierLibrary\FitFileModifierLibrary.csproj" />
   </ItemGroup>
+    
 </Project>

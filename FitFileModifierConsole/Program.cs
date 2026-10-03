@@ -6,7 +6,7 @@ namespace FitFileModifierConsole
 {
     public class FitFileModifierConsole
     {
-        public static int Main1(string[] args)
+        public static int Main(string[] args)
         {
             if(args.Length == 2)
             {
@@ -76,7 +76,7 @@ namespace FitFileModifierConsole
             }
         }
     
-        public static int Main(string[] args) { 
+        public static int Main2(string[] args) { 
             
             string garminFile = "/Volumes/fit/Cycling/IndoorCycling/2024-11-29-07-36-58.fit";
             FileStream fsGarmin = new FileStream(garminFile, FileMode.Open); 

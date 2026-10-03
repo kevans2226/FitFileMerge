@@ -7,8 +7,6 @@ using FitFileModifier.Services;
 using FitFileModifierLibrary;
 using Microsoft.AspNetCore.Authorization;
 
-[ApiExplorerSettings(IgnoreApi = true)]
-[AllowAnonymous]
 [Route("api/[controller]")]
 [ApiController]
 public class WebController : ControllerBase
@@ -22,9 +20,9 @@ public class WebController : ControllerBase
         _configuration = configuration; 
         _activityService = activityService;
     }
-    [AllowAnonymous]
+
     [HttpPost("MergeVirtual")]
-    public async Task<IActionResult> Upload([FromForm] IFormFile bikeComputerFile, [FromForm] IFormFileCollection virtualFiles)
+    public async Task<IActionResult> Upload([FromForm] IFormFile bikeComputerFile, [FromForm] IFormFileCollection virtualFiles, [FromQuery]int id)
     {
         Console.WriteLine("Upload the web"); 
         FitController fit = new FitController(_library, _configuration, _activityService); 
@@ -32,7 +30,6 @@ public class WebController : ControllerBase
         return await fit.MergeVirtualWithComputer(bikeComputerFile, virtualFiles.ToArray(), HttpContext.User.Identity.Name + random.NextInt64().ToString()); 
     }
     
-    [AllowAnonymous]
     [HttpGet("Test")]
     public IActionResult Test() { 
         return Ok("Ok"); 

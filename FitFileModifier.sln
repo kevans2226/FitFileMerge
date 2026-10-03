@@ -9,6 +9,12 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FitFileModifierLibrary", "F
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FitFileModifierConsole", "FitFileModifierConsole\FitFileModifierConsole.csproj", "{EF9665B4-F8C1-4065-8605-9675B77F0420}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MergeFitFile", "MergeFitFile\MergeFitFile.csproj", "{047894AB-311E-4C14-9AF8-63C1A9BCEE0E}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MoveActivity", "MoveActivity\MoveActivity.csproj", "{F59930E9-AF98-4BD8-95B1-3F55D7F0D4BA}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FitFileToJson", "FitFileToJson\FitFileToJson.csproj", "{2B7BDBB7-F6D5-4C44-A82E-019DD6792E25}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -27,6 +33,18 @@ Global
 		{EF9665B4-F8C1-4065-8605-9675B77F0420}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{EF9665B4-F8C1-4065-8605-9675B77F0420}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{EF9665B4-F8C1-4065-8605-9675B77F0420}.Release|Any CPU.Build.0 = Release|Any CPU
+		{047894AB-311E-4C14-9AF8-63C1A9BCEE0E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{047894AB-311E-4C14-9AF8-63C1A9BCEE0E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{047894AB-311E-4C14-9AF8-63C1A9BCEE0E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{047894AB-311E-4C14-9AF8-63C1A9BCEE0E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F59930E9-AF98-4BD8-95B1-3F55D7F0D4BA}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F59930E9-AF98-4BD8-95B1-3F55D7F0D4BA}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F59930E9-AF98-4BD8-95B1-3F55D7F0D4BA}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F59930E9-AF98-4BD8-95B1-3F55D7F0D4BA}.Release|Any CPU.Build.0 = Release|Any CPU
+		{2B7BDBB7-F6D5-4C44-A82E-019DD6792E25}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{2B7BDBB7-F6D5-4C44-A82E-019DD6792E25}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{2B7BDBB7-F6D5-4C44-A82E-019DD6792E25}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{2B7BDBB7-F6D5-4C44-A82E-019DD6792E25}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

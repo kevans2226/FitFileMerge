@@ -10,6 +10,9 @@ using FitFileModifierLibrary;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.Extensions.FileProviders;
+using System.IO;
+using Microsoft.AspNetCore.Http.Timeouts;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddMemoryCache();
@@ -18,6 +21,14 @@ builder.Services.AddSingleton<HttpClient>();
 builder.Services.AddControllers().AddJsonOptions(options =>
 {
     options.JsonSerializerOptions.Converters.Add(new ObjectIdJsonConverter());
+});
+
+builder.Services.AddRequestTimeouts(options =>
+{
+    options.DefaultPolicy = new RequestTimeoutPolicy()
+    {
+        Timeout = TimeSpan.FromMinutes(3)
+    };
 });
 
 // Add services to the container.
@@ -56,10 +67,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
     });
 
-builder.Services.AddAuthorization();
-
-
-
+  builder.Services.AddAuthorization();
 
 builder.Services.AddScoped<FitFileLibrary>();
 builder.Services.AddScoped<ActivityService>(); 
@@ -84,14 +92,39 @@ app.Use(async (context, next) =>
     await next();
 });
 
+// Serve Angular static files in production
+
 app.UseDefaultFiles();
-app.UseStaticFiles(); 
+app.UseStaticFiles();
 
 app.UseSwagger();
 app.UseSwaggerUI();
 
-app.UseHttpsRedirection();
+app.UseAuthentication(); 
 
+
+app.UseRouting(); 
+app.UseAuthorization();
 app.MapControllers();
 
+app.UseHttpsRedirection();
+
+
+
+
+// // In production, fallback to Angular's index.html for client-side routes
+// if (!app.Environment.IsDevelopment())
+// {
+//     app.MapFallbackToFile("{*path}", "ClientApp/dist/client-app/index.html");
+// }
+//
+// // DEV: Start Angular CLI automatically 
+// if (app.Environment.IsDevelopment())
+// {
+//     app.UseSpa(spa =>
+//     {
+//         spa.Options.SourcePath = "ClientApp";
+//         spa.UseProxyToSpaDevelopmentServer("http://localhost:4200");
+//     });
+// }
 app.Run();

@@ -3,6 +3,13 @@
 /tmp/FitFileModifier/appsettings.Development.json
 /tmp/FitFileModifier/appsettings.json
 /tmp/FitFileModifier/appsettings.Production.json
+/tmp/FitFileModifier/ClientApp/angular.json
+/tmp/FitFileModifier/ClientApp/package-lock.json
+/tmp/FitFileModifier/ClientApp/package.json
+/tmp/FitFileModifier/ClientApp/proxy.conf.json
+/tmp/FitFileModifier/ClientApp/tsconfig.app.json
+/tmp/FitFileModifier/ClientApp/tsconfig.json
+/tmp/FitFileModifier/ClientApp/tsconfig.spec.json
 /tmp/FitFileModifier/package-lock.json
 /tmp/FitFileModifier/package.json
 /tmp/FitFileModifier/FitFileModifier.dll

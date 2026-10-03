@@ -60,50 +60,59 @@ namespace FitFileModifier.Controllers
         }
 
         [HttpPost("MegerVirtual")]
-        public async Task<IActionResult> MergeVirtualWithComputer(IFormFile comp, IFormFile[] virt, [FromQuery] string id)
+        public async Task<IActionResult> MergeVirtualWithComputer(IFormFile comp, IFormFile[] virt, [FromQuery] string id = "0")
         {
             try
             {
                 _messages.Add(id, new List<string>());
-                
+
                 _library.ConsoleMessageEvent += async (sender, args) =>
                 {
                     var time = DateTime.Now.ToString("hh:mm:ss");
                     _messages[id].Add(args);
                     Console.WriteLine($"{time}: {args}");
                 };
-                
+
                 var garminStream = comp.OpenReadStream();
                 List<Stream> zwiftStreams = new List<Stream>();
                 foreach (var v in virt)
                 {
-                    zwiftStreams.Add(v.OpenReadStream()); 
+                    zwiftStreams.Add(v.OpenReadStream());
                 }
 
                 var output = await _library.MergeFile(garminStream, zwiftStreams);
                 output.Seek(0, SeekOrigin.Begin);
-
-                var check = _library.CheckFitFile(output);
-                if (check)
-                {
-                    output.Seek(0, SeekOrigin.Begin);
-
-                    var bytes = output.ToArray();
-                    Console.WriteLine($"Returning the file size {bytes.Length}");
-
-                    _messages[id].Add("Finished"); 
-                    return File(bytes, "application/octet-stream", "Merge-Virtual.fit");
-                }
-                else
-                {
-                    _messages[id].Add("Finished"); 
-                    throw new Exception("No Session is message found"); 
-                }
+                var bytes2 = output.ToArray();
+                return File(bytes2, "application/octet-stream", "Merge-Virtual.fit");
+                
+                // var check =  _library.CheckFitFile(output);
+                // if (check)
+                // {
+                //     output.Seek(0, SeekOrigin.Begin);
+                //
+                //     var bytes = output.ToArray();
+                //     Console.WriteLine($"Returning the file size {bytes.Length}");
+                //
+                //     _messages[id].Add("Finished");
+                //     return File(bytes, "application/octet-stream", "Merge-Virtual.fit");
+                // }
+                // else
+                // {
+                //     _messages[id].Add("Finished");
+                //     throw new Exception("No Session is message found");
+                // }
             }
+
             catch(Exception ex) { 
                 Console.WriteLine(ex.StackTrace);
                 Console.WriteLine(ex.Message); 
-                Console.WriteLine(ex.GetBaseException().GetType().ToString()); 
+                Console.WriteLine(ex.GetBaseException().GetType().ToString());
+                var innerEx = ex.InnerException;
+                while (innerEx != null)
+                {
+                    Console.WriteLine(innerEx.Message); 
+                    innerEx = innerEx.InnerException;
+                }
                 _messages[id].Add("Finished"); 
                 return StatusCode(500, ex.Message); 
             }

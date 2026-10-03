@@ -1,11 +1,10 @@
 {
   "version": 2,
-  "dgSpecHash": "SL0KdYCCebo=",
+  "dgSpecHash": "ELuvNdvM23M=",
   "success": true,
   "projectFilePath": "/Users/keithevans/Library/Mobile Documents/com~apple~CloudDocs/Projects/FitFileModifier/FitFileModifierLibrary/FitFileModifierLibrary.csproj",
   "expectedPackageFiles": [
-    "/Users/keithevans/.nuget/packages/microsoft.netcore.app.ref/6.0.36/microsoft.netcore.app.ref.6.0.36.nupkg.sha512",
-    "/Users/keithevans/.nuget/packages/microsoft.aspnetcore.app.ref/6.0.36/microsoft.aspnetcore.app.ref.6.0.36.nupkg.sha512"
+    "/Users/keithevans/.nuget/packages/garmin.fit.sdk/21.214.0/garmin.fit.sdk.21.214.0.nupkg.sha512"
   ],
   "logs": []
 }

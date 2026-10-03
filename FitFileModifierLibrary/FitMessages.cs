@@ -37,10 +37,13 @@ namespace FitFileModifierLibrary
         public List<DeveloperFieldDescription> DeveloperFieldDescriptions = new List<DeveloperFieldDescription>();
         public HashSet<string> RecordFieldNames = new HashSet<string>();
         public HashSet<string> RecordDeveloperFieldNames = new HashSet<string>();
+        public List<GyroscopeDataMesg> GyroscopeData = new List<GyroscopeDataMesg>();
         public SportMesg Sport; 
         public TrainingFileMesg TrainingFile;
         public SoftwareMesg Software;
         public DeviceSettingsMesg DeviceSettings;
+        public List<PowerZoneMesg> PowerZones = new List<PowerZoneMesg>();
+        public FileCreatorMesg FileCreator;
         public FitMessages()
         {
         }

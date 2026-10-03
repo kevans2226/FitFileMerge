@@ -61,3 +61,10 @@
 /Users/keithevans/Library/Mobile Documents/com~apple~CloudDocs/Projects/FitFileModifier/FitFileModifier/obj/Release/net8.0/rjsmcshtml.dswa.cache.json
 /Users/keithevans/Library/Mobile Documents/com~apple~CloudDocs/Projects/FitFileModifier/FitFileModifier/obj/Release/net8.0/staticwebassets.build.json.cache
 /Users/keithevans/Library/Mobile Documents/com~apple~CloudDocs/Projects/FitFileModifier/FitFileModifier/obj/Release/net8.0/swae.build.ex.cache
+/Users/keithevans/Library/Mobile Documents/com~apple~CloudDocs/Projects/FitFileModifier/FitFileModifier/bin/Release/net8.0/ClientApp/angular.json
+/Users/keithevans/Library/Mobile Documents/com~apple~CloudDocs/Projects/FitFileModifier/FitFileModifier/bin/Release/net8.0/ClientApp/package-lock.json
+/Users/keithevans/Library/Mobile Documents/com~apple~CloudDocs/Projects/FitFileModifier/FitFileModifier/bin/Release/net8.0/ClientApp/package.json
+/Users/keithevans/Library/Mobile Documents/com~apple~CloudDocs/Projects/FitFileModifier/FitFileModifier/bin/Release/net8.0/ClientApp/proxy.conf.json
+/Users/keithevans/Library/Mobile Documents/com~apple~CloudDocs/Projects/FitFileModifier/FitFileModifier/bin/Release/net8.0/ClientApp/tsconfig.app.json
+/Users/keithevans/Library/Mobile Documents/com~apple~CloudDocs/Projects/FitFileModifier/FitFileModifier/bin/Release/net8.0/ClientApp/tsconfig.json
+/Users/keithevans/Library/Mobile Documents/com~apple~CloudDocs/Projects/FitFileModifier/FitFileModifier/bin/Release/net8.0/ClientApp/tsconfig.spec.json

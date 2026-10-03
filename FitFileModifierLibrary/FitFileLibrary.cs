@@ -10,8 +10,9 @@ namespace FitFileModifierLibrary
         public FitFileLibrary() { } 
         
         public delegate Task ConsoleMessageHandler(object sender, string message);
-        
+        public delegate Task PercentageDone(object sender, decimal percentage);
         public event ConsoleMessageHandler ConsoleMessageEvent;
+        public event PercentageDone PercentageDoneEvent;
         public event EventHandler FinsihedEvent;
         struct ZwiftMessages
         {
@@ -91,72 +92,6 @@ namespace FitFileModifierLibrary
                 throw new Exception("Not a multi-sport file");
             }
         }
-
-        public async Task<MemoryStream> FixFormGoggles(Stream form)
-        {
-            MemoryStream fitDest = new MemoryStream(); 
-            FitDecoder fitForm = new FitDecoder(form, Dynastream.Fit.File.Activity);
-
-            fitForm.Decode();
-            
-            fitForm.Messages.Records.ForEach(r =>
-            {
-                var enhanceSpeed = r.Fields.FirstOrDefault(f => f.Name == "EnhancedSpeed"); 
-                var distance = r.Fields.FirstOrDefault(f => f.Name == "Distance");
-                var cadence = r.Fields.FirstOrDefault(f => f.Name == "Cadence");
-                var speed = r.Fields.FirstOrDefault(f => f.Name == "Speed");
-                
-                if (enhanceSpeed != null) r.RemoveField(enhanceSpeed);
-                if(distance != null) r.RemoveField(distance);
-                if(cadence != null) r.RemoveField(cadence);
-                if(speed != null) r.RemoveField(speed);
-                
-            });
-            
-            #region -- Write The New File -- 
-            var newMessage = new List<Mesg>();
-
-            #region -- Add the Messages that are not Record types --
-
-            newMessage.Add(fitForm.Messages.FileId); 
-            newMessage.Add(fitForm.Messages.Software);
-            newMessage.Add(fitForm.Messages.Sport);
-            newMessage.AddRange(fitForm.Messages.DeviceInfos);
-            newMessage.Add(fitForm.Messages.UserProfile);
-            newMessage.AddRange(fitForm.Messages.Events);
-            newMessage.AddRange(fitForm.Messages.Records);
-            newMessage.AddRange(fitForm.Messages.Lengths);
-            newMessage.AddRange(fitForm.Messages.Laps);
-            newMessage.AddRange(fitForm.Messages.Sessions);
-            
-            
-            #endregion
-                
-            var messageInNewFile = newMessage.OrderBy(m => m.GetFieldValue("Timestamp")).ToList();
-
-            // Create a FIT Encode object
-            Encode encoder = new Encode(ProtocolVersion.V20);
-
-            // Write the FIT header to the output stream
-            encoder.Open(fitDest);
-
-            // Write the messages to the file, in the proper sequence
-            encoder.Write(fitForm.Messages.FileId);
-
-            foreach (Mesg message in messageInNewFile)
-            {
-                encoder.Write(message);
-            }
-
-            encoder.Write(fitForm.Messages.Activity);
-
-            encoder.Close();
-
-            // Close the output stream
-            return fitDest; 
-            #endregion
-            
-        }
         /// <summary>
         /// Merge a FIT File from a bike computer with a zwiftFile.
         /// This will give an indoor ride from a garmin edge or wahoo element bike computer with the
@@ -164,12 +99,9 @@ namespace FitFileModifierLibrary
         /// </summary>
         /// <param name="garminFitFile">Bike Computer File</param>
         /// <param name="zwiftFitFile">Zwift File</param>
-        /// <param name="destinationFile">Output File</param>
         /// <exception cref="Exception"></exception>
         public async Task<MemoryStream> MergeFile(Stream garminStream, List<Stream> zwiftStreams)
         {
-
-            
             #region -- Read Zwift File --
             List<ExtendedRecordMesg> zwiftRecords = new List<ExtendedRecordMesg>();
             Sport? zwiftSport = null;
@@ -193,7 +125,8 @@ namespace FitFileModifierLibrary
                 {
                     throw new Exception($"The virtual files Session Sports do not match {zwiftSport?.ToString()} != {fitZwift.Messages.Sessions[0].GetSport()?.ToString()}"); 
                 }
-                
+
+                if(PercentageDoneEvent != null) await PercentageDoneEvent?.Invoke(this, 10); 
                 
                 if (fileIdMessage == null) fileIdMessage = fitZwift.Messages.FileId;
                 else if (fileIdMessage.GetTimeCreated().GetDateTime() > fitZwift.Messages.FileId.GetTimeCreated().GetDateTime())
@@ -232,9 +165,9 @@ namespace FitFileModifierLibrary
 
             var bikeSession = fitGarmin.Messages.Sessions.Where(o => o.GetSport() == Sport.Cycling).ToList();
             if (bikeSession.Count() != 1) throw new Exception("More than one bike session");
-
+            if(PercentageDoneEvent != null) await PercentageDoneEvent?.Invoke(this, 20); 
             #endregion
-
+            
             #region -- Check to ensure sports match -- 
             if (fitGarmin.Messages.Sessions[0].GetSport() != zwiftSport)
             {
@@ -293,7 +226,7 @@ namespace FitFileModifierLibrary
 
 
             }
-
+            if(PercentageDoneEvent != null) await PercentageDoneEvent?.Invoke(this, 30);
             #endregion
 
             #region -- Set Laps -- 
@@ -361,7 +294,7 @@ namespace FitFileModifierLibrary
                 #region -- Altitude -- 
                 {
                     var altRecords = lapRecords.Where(o => o.GetFieldValue("Altitude") != null).ToList();
-                    if (altRecords.Any())
+                    if (altRecords.Count > 1)
                     {
                         var previousRec = decimal.Parse(altRecords[0].GetFieldValue("Altitude").ToString());
                         decimal totalAscent = 0;
@@ -392,15 +325,21 @@ namespace FitFileModifierLibrary
                         if(totalDescent > ushort.MaxValue) totalDescent = ushort.MaxValue; 
                         if(totalDescent > 0) newLap.SetTotalDescent((ushort)totalDescent);
                         
-                        #region -- Min Max and Avg Alt -- 
-                        var avgAlt = altRecords.Where(o => (float)o.GetFieldValue("Altitude") != 0).Average(o => (float)o.GetFieldValue("Altitude"));
-                        var maxAlt = altRecords.Max(o => (float)o.GetFieldValue("Altitude"));
-                        var minAlt = altRecords.Where(o => (float)o.GetFieldValue("Altitude") != 0).Min(o => (float)o.GetFieldValue("Altitude"));
-                        
-                        newLap.SetAvgAltitude(avgAlt);
-                        newLap.SetMaxAltitude(maxAlt);
-                        newLap.SetMinAltitude(minAlt);
-                        
+                        #region -- Min Max and Avg Alt --
+
+                        if (altRecords.Any(o => (float)o.GetFieldValue("Altitude") != 0))
+                        {
+                            var avgAlt = altRecords.Where(o => (float)o.GetFieldValue("Altitude") != 0)
+                                .Average(o => (float)o.GetFieldValue("Altitude"));
+                            var maxAlt = altRecords.Max(o => (float)o.GetFieldValue("Altitude"));
+                            var minAlt = altRecords.Where(o => (float)o.GetFieldValue("Altitude") != 0)
+                                .Min(o => (float)o.GetFieldValue("Altitude"));
+
+                            newLap.SetAvgAltitude(avgAlt);
+                            newLap.SetMaxAltitude(maxAlt);
+                            newLap.SetMinAltitude(minAlt);
+                        }
+
                         #endregion 
                     }
                 }
@@ -425,6 +364,8 @@ namespace FitFileModifierLibrary
                 newLaps.Add(newLap);
                 
             }
+
+            if(PercentageDoneEvent != null) await PercentageDoneEvent?.Invoke(this, 40);
             #endregion
 
             #region -- Sessions -- 
@@ -447,6 +388,8 @@ namespace FitFileModifierLibrary
                 {
                     throw new Exception("No Start Position found in the file"); 
                 }
+
+                if(PercentageDoneEvent != null) await PercentageDoneEvent?.Invoke(this, 45);
             }
             #endregion
 
@@ -475,6 +418,8 @@ namespace FitFileModifierLibrary
                 }); 
                 
                 if(maxSpeed > 0) newSession.SetMaxSpeed(maxSpeed);
+                
+                if(PercentageDoneEvent != null) await PercentageDoneEvent?.Invoke(this, 50);
             }
 
             #endregion
@@ -521,7 +466,8 @@ namespace FitFileModifierLibrary
 
                 if (sessionMinAlt != null) newSession.SetMinAltitude(sessionMinAlt);
                 if (sessionMaxAlt != null) newSession.SetMaxAltitude(sessionMaxAlt);
-                
+
+                if(PercentageDoneEvent != null) await PercentageDoneEvent?.Invoke(this, 55); 
             }
             #endregion
             
@@ -534,12 +480,13 @@ namespace FitFileModifierLibrary
                     m.SetFieldValue("Altitude", startAltitude);
                 });
             }
+            if(PercentageDoneEvent != null) await PercentageDoneEvent?.Invoke(this, 57);
             #endregion 
 
             newSession.SetSubSport(SubSport.VirtualActivity);
             #endregion
 
-            await ConsoleMessageEvent?.Invoke(this, $"Session:      Avg Speed {newSession.GetAvgSpeed()} Distance: {newSession.GetTotalDistance()}");
+            if(PercentageDoneEvent != null) await ConsoleMessageEvent?.Invoke(this, $"Session:      Avg Speed {newSession.GetAvgSpeed()} Distance: {newSession.GetTotalDistance()}");
             
             #region -- Add the Messages that are not Record types -- 
 
@@ -553,14 +500,16 @@ namespace FitFileModifierLibrary
             await ConsoleMessageEvent?.Invoke(this, $"Added Heart Rates {fitGarmin.Messages.HeartRates.Count}");
             newMessage.AddRange(fitGarmin.Messages.SegmentLaps);
             await ConsoleMessageEvent?.Invoke(this, $"Added Segment Laps {fitGarmin.Messages.SegmentLaps.Count}");
-
+            if(PercentageDoneEvent != null) await PercentageDoneEvent?.Invoke(this, 60);
             #endregion
             
             var messageInNewFile = newMessage.OrderBy(m => m.GetFieldValue("Timestamp")).ToList();
             await ConsoleMessageEvent?.Invoke(this, $"Sorted Messages {messageInNewFile.Count}");
-
-            bool processWorkoutSection = true; 
-           
+            
+            var skipWorkout = false;
+            
+            startOver:
+             
             // Create the output stream, this can be any type of stream, including a file or memory stream. Must have read/write access
             MemoryStream memoryStream = new MemoryStream(); 
 
@@ -601,34 +550,69 @@ namespace FitFileModifierLibrary
 
             #region -- Workout Section --
 
-            if (fitGarmin.Messages.TrainingFile != null)
+            if (!skipWorkout)
             {
-                encoder.Write(fitGarmin.Messages.TrainingFile);
-                await ConsoleMessageEvent?.Invoke(this, "Writing Training File");
-            }
-            if (fitGarmin.Messages.Workout != null) { 
-                encoder.Write(fitGarmin.Messages.Workout);
-                await ConsoleMessageEvent?.Invoke(this, "Wrote Workout"); 
-            } 
-            if (fitGarmin.Messages.WorkoutSteps != null) { 
-                await ConsoleMessageEvent?.Invoke(this, $"Starting to write Workout steps {fitGarmin.Messages.WorkoutSteps.Count}"); 
-                int intCount = 0;
-                
-                foreach (var ws in fitGarmin.Messages.WorkoutSteps) 
+                if (fitGarmin.Messages.TrainingFile != null)
                 {
-                    encoder.Write(ws);
+                    encoder.Write(fitGarmin.Messages.TrainingFile);
+                    await ConsoleMessageEvent?.Invoke(this, "Writing Training File");
+                }
+
+                if (fitGarmin.Messages.Workout != null)
+                {
+                    encoder.Write(fitGarmin.Messages.Workout);
+                    await ConsoleMessageEvent?.Invoke(this, "Wrote Workout");
+                }
+
+                if (fitGarmin.Messages.WorkoutSteps != null)
+                {
+                    try
+                    {
+                        await ConsoleMessageEvent?.Invoke(this,$"Starting to write Workout steps {fitGarmin.Messages.WorkoutSteps.Count}");
+                        int intCount = 0;
+
+                        using var cts = new CancellationTokenSource();
+                        cts.CancelAfter(TimeSpan.FromSeconds(20));
+
+                        var task = Task.Run(() =>
+                        {
+                            foreach (var ws in fitGarmin.Messages.WorkoutSteps)
+                            {
+                                encoder.Write(ws);
+                            }
+                        }, cts.Token);
+
+                        var completed = await Task.WhenAny(task, Task.Delay(Timeout.Infinite, cts.Token));
+                        if (completed != task)
+                        {
+                            skipWorkout = true;
+                            goto startOver;
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.WriteLine(ex.Message);
+                        Console.WriteLine(ex.StackTrace);
+                        throw new Exception("Error writing workout steps", ex);
+                    }
                 }
             }
-            
+
             #endregion 
 
-            await ConsoleMessageEvent?.Invoke(this, "Starting to write Messages"); 
+            await ConsoleMessageEvent?.Invoke(this, "Starting to write Messages");
+            decimal countMessage = 0;
             foreach (Mesg message in messageInNewFile)
             {
                 encoder.Write(message);
+                var f = (++countMessage / messageInNewFile.Count) * 30;
+                if(PercentageDoneEvent != null) await PercentageDoneEvent?.Invoke(this, f + 60);
             }   
-            await ConsoleMessageEvent?.Invoke(this, "Finished Writing Messages"); 
-            encoder.Write(newLaps);
+            await ConsoleMessageEvent?.Invoke(this, "Finished Writing Messages");
+            foreach (var l in newLaps)
+            {
+                encoder.Write(l);
+            }
             await ConsoleMessageEvent?.Invoke(this, $"Writing Laps  {newLaps.Count}");
             encoder.Write(newSession);
             await ConsoleMessageEvent?.Invoke(this, "Wrote Session"); 
@@ -640,10 +624,12 @@ namespace FitFileModifierLibrary
 
             EventArgs arg = new EventArgs(); 
             FinsihedEvent?.Invoke(this, arg);
+            if(PercentageDoneEvent != null) await PercentageDoneEvent?.Invoke(this, 100); 
             return memoryStream; 
 
         }
 
+      
         /// <summary>
         /// Add Lap
         /// </summary>
@@ -979,9 +965,15 @@ namespace FitFileModifierLibrary
             string sportName = ""; 
             if (fitFile.Messages.Sport != null)
             {
-                var bytesX = fitFile.Messages.Sport?.GetName();
-
-                sportName = Encoding.UTF8.GetString(bytesX); 
+                try
+                {
+                    var bytesX = fitFile.Messages.Sport?.GetName();
+                    sportName = Encoding.UTF8.GetString(bytesX);
+                }
+                catch (NullReferenceException)
+                {
+                    sportName = ""; 
+                }
             }
             
             
@@ -1286,5 +1278,6 @@ namespace FitFileModifierLibrary
             Console.WriteLine($"Session Count {sessionCount}  Total Distance[0]: {totalDistance}");
             return (sessionCount > 0);
         }
+        
     }
 }

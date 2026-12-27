@@ -1,0 +1,41 @@
+{
+  "runtimeTarget": {
+    "name": ".NETCoreApp,Version=v10.0",
+    "signature": ""
+  },
+  "compilationOptions": {},
+  "targets": {
+    ".NETCoreApp,Version=v10.0": {
+      "MergePowerFiles/1.0.0": {
+        "dependencies": {
+          "Garmin.FIT.Sdk": "21.217.0"
+        },
+        "runtime": {
+          "MergePowerFiles.dll": {}
+        }
+      },
+      "Garmin.FIT.Sdk/21.217.0": {
+        "runtime": {
+          "lib/netcoreapp2.0/FitSDK.dll": {
+            "assemblyVersion": "21.217.0.0",
+            "fileVersion": "21.217.0.0"
+          }
+        }
+      }
+    }
+  },
+  "libraries": {
+    "MergePowerFiles/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Garmin.FIT.Sdk/21.217.0": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-NyHuYBFmASgAZtXOS+SDbNkNFB46NVNDHlcYULpeIxQzxqOsP04EiXsW5gnC6naMcYr/g1wZEdX0vOuouXQgeg==",
+      "path": "garmin.fit.sdk/21.217.0",
+      "hashPath": "garmin.fit.sdk.21.217.0.nupkg.sha512"
+    }
+  }
+}

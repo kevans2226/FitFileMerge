@@ -1,0 +1,87 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "build",
+            "command": "dotnet",
+            "type": "shell",
+            "args": [
+                "build",
+                "${workspaceFolder}/FitFileModifier/FitFileModifier.csproj"
+            ],
+            "problemMatcher": "$msCompile",
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            }
+        },
+        {
+            "label": "clean",
+            "command": "dotnet",
+            "type": "shell",
+            "args": [
+                "clean",
+                "${workspaceFolder}/FitFileModifier/FitFileModifier.csproj"
+            ],
+            "problemMatcher": "$msCompile"
+        },
+        {
+            "label": "rebuild",
+            "command": "dotnet",
+            "type": "shell",
+            "args": [
+                "clean",
+                "${workspaceFolder}/FitFileModifier/FitFileModifier.csproj",
+                "&&",
+                "dotnet",
+                "build",
+                "${workspaceFolder}/FitFileModifier/FitFileModifier.csproj"
+            ],
+            "problemMatcher": "$msCompile"
+        },
+        {
+            "label": "build library",
+            "command": "dotnet",
+            "type": "shell",
+            "args": [
+                "build",
+                "${workspaceFolder}/FitFileModifierLibrary/FitFileModifierLibrary.csproj"
+            ],
+            "problemMatcher": "$msCompile"
+        },
+        {
+            "label": "ng build",
+            "command": "ng",
+            "type": "shell",
+            "args": [
+                "build"
+            ],
+            "cwd": "${workspaceFolder}/ClientApp"
+        },
+        {
+            "label": "ng serve",
+            "command": "ng",
+            "type": "shell",
+            "args": [
+                "serve",
+                "--proxy-config",
+                "proxy.conf.json"
+            ],
+            "cwd": "${workspaceFolder}/ClientApp",
+            "isBackground": true,
+            "problemMatcher": {
+                "pattern": {
+                    "regexp": "^.*$",
+                    "file": 1,
+                    "location": 2,
+                    "message": 3
+                },
+                "background": {
+                    "activeOnStart": true,
+                    "beginsPattern": "^.*Application bundle generated.*$",
+                    "endsPattern": "^.*Application bundle generated.*$"
+                }
+            }
+        }
+    ]
+}

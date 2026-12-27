@@ -1,0 +1,12 @@
+/Users/keithevans/Library/Mobile Documents/com~apple~CloudDocs/Projects/FitFileModifier/FitFileModifierLibrary/bin/Debug/net10.0/FitFileModifierLibrary.deps.json
+/Users/keithevans/Library/Mobile Documents/com~apple~CloudDocs/Projects/FitFileModifier/FitFileModifierLibrary/bin/Debug/net10.0/FitFileModifierLibrary.dll
+/Users/keithevans/Library/Mobile Documents/com~apple~CloudDocs/Projects/FitFileModifier/FitFileModifierLibrary/bin/Debug/net10.0/FitFileModifierLibrary.pdb
+/Users/keithevans/Library/Mobile Documents/com~apple~CloudDocs/Projects/FitFileModifier/FitFileModifierLibrary/obj/Debug/net10.0/FitFileModifierLibrary.csproj.AssemblyReference.cache
+/Users/keithevans/Library/Mobile Documents/com~apple~CloudDocs/Projects/FitFileModifier/FitFileModifierLibrary/obj/Debug/net10.0/FitFileModifierLibrary.GeneratedMSBuildEditorConfig.editorconfig
+/Users/keithevans/Library/Mobile Documents/com~apple~CloudDocs/Projects/FitFileModifier/FitFileModifierLibrary/obj/Debug/net10.0/FitFileModifierLibrary.AssemblyInfoInputs.cache
+/Users/keithevans/Library/Mobile Documents/com~apple~CloudDocs/Projects/FitFileModifier/FitFileModifierLibrary/obj/Debug/net10.0/FitFileModifierLibrary.AssemblyInfo.cs
+/Users/keithevans/Library/Mobile Documents/com~apple~CloudDocs/Projects/FitFileModifier/FitFileModifierLibrary/obj/Debug/net10.0/FitFileModifierLibrary.csproj.CoreCompileInputs.cache
+/Users/keithevans/Library/Mobile Documents/com~apple~CloudDocs/Projects/FitFileModifier/FitFileModifierLibrary/obj/Debug/net10.0/FitFileModifierLibrary.dll
+/Users/keithevans/Library/Mobile Documents/com~apple~CloudDocs/Projects/FitFileModifier/FitFileModifierLibrary/obj/Debug/net10.0/refint/FitFileModifierLibrary.dll
+/Users/keithevans/Library/Mobile Documents/com~apple~CloudDocs/Projects/FitFileModifier/FitFileModifierLibrary/obj/Debug/net10.0/FitFileModifierLibrary.pdb
+/Users/keithevans/Library/Mobile Documents/com~apple~CloudDocs/Projects/FitFileModifier/FitFileModifierLibrary/obj/Debug/net10.0/ref/FitFileModifierLibrary.dll

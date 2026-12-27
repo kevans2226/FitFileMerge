@@ -13,7 +13,8 @@ public class ActivityDb
 {
     public string UserName { get; set; }
     public string FileName { get; set; }
-    [BsonId] public ObjectId? Id { get; set; } 
+    [BsonId] 
+    public ObjectId Id { get; set; } 
     public DateTime LocalTime { get; set; }
     public DateTime StartTime { get; set; }
     public float? TotalTimerTime { get; set; }

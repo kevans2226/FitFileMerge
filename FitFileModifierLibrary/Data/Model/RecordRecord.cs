@@ -95,7 +95,6 @@ public class RecordRecord : MessageRecord
   public float? Po2 { get; set; }
   public float? CoreTemperature { get; set; }
 
-  public List<DeveloperField> DeveloperFields { get; set; } 
   public static RecordRecord GetFromMessage(RecordMesg m)
   {
     var r = new RecordRecord();

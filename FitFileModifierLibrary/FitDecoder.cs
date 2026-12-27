@@ -9,8 +9,11 @@
 //
 // Copyright 2020 Garmin International, Inc.
 ////////////////////////////////////////////////////////////////////////////////
+
+using System.Diagnostics;
 using System.IO;
 using Dynastream.Fit;
+using FitFileModifierLibrary.Data;
 using FitFileModifierLibrary.Data.Model;
 
 namespace FitFileModifierLibrary
@@ -19,7 +22,7 @@ namespace FitFileModifierLibrary
     {
         public FitMessages Messages { get;  set; }
 
-        private List<MessageRecord> _jsonRecords; 
+        private FileRecordCollection _jsonRecords; 
         
         private Stream inputStream;
         private Dynastream.Fit.File fileType;
@@ -27,14 +30,26 @@ namespace FitFileModifierLibrary
         private string _message = "";
         private int _messageType = 0;
         public bool DisplayRecordTypes { get; set; } = false;
+        public FileRecordCollection DatabaseData { get { return _jsonRecords; } }
+
+        public FitDecoder(string fileName, Dynastream.Fit.File fileType)
+        {
+            inputStream = new FileStream(fileName, FileMode.Open, FileAccess.Read);
+            this.fileType = fileType; 
+            Messages = new FitMessages();
+            _jsonRecords = new FileRecordCollection();
+            _jsonRecords.FileName = fileName; 
+        }
         public FitDecoder(Stream stream, Dynastream.Fit.File fileType)
         {
             inputStream = stream;
             this.fileType = fileType;
 
             Messages = new FitMessages();
-            _jsonRecords = new List<MessageRecord>(); 
+            _jsonRecords = new FileRecordCollection(); 
         }
+
+
 
         private void DisplayRecordType(string messageType)
         {
@@ -108,6 +123,11 @@ namespace FitFileModifierLibrary
                     HrToRecordMesgWithoutPlugin.MergeHeartRates(Messages);
                 }
 
+                _jsonRecords.StartTime = Messages.Activity.GetTimestamp().GetDateTime(); 
+                _jsonRecords.Sport = Messages.Sessions.Count == 1
+                    ? Messages.Sessions[0].GetSport().ToString()
+                    : "MultiSport"; 
+                
                 return readOK;
             }
             catch (FileTypeException ex)
@@ -167,7 +187,8 @@ namespace FitFileModifierLibrary
                 case 22: 
                     break; 
                 default:
-                    throw new NotImplementedException($"Unhandled FIT message: {e.mesg.Num.ToString()}");
+                    Debug.WriteLine(e.mesg.Num);
+                    break; 
             }
         }
 
@@ -236,8 +257,12 @@ namespace FitFileModifierLibrary
         {
             DisplayRecordType("DeviceInfo");
             Messages.DeviceInfos.Add(e.mesg as DeviceInfoMesg);
-            
-            _jsonRecords.Add(DeviceInfoRecord.FromMessage((DeviceInfoMesg)e.mesg));
+
+            var record = DeviceInfoRecord.FromMessage((DeviceInfoMesg)e.mesg);
+            if (record != null)
+            {
+                _jsonRecords.Add(record);
+            }
         }
         private void OnEventMesg(object sender, MesgEventArgs e)
         {

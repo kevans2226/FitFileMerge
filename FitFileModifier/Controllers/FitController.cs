@@ -48,17 +48,6 @@ namespace FitFileModifier.Controllers
             return File(bytes, "application/octet-stream", "Wahoo-Fix.fit");
         }
 
-        [HttpPost("FixForm")]
-        public async Task<IActionResult> FixForm(IFormFile f)
-        {
-            var s = f.OpenReadStream();
-            var output = await _library.FixFormGoggles(s); 
-            output.Seek(0, SeekOrigin.Begin);
-            var bytes = output.ToArray();
-            
-            return File(bytes, "application/octet-stream", "Goggle-Fix.fit");
-        }
-
         [HttpPost("MegerVirtual")]
         public async Task<IActionResult> MergeVirtualWithComputer(IFormFile comp, IFormFile[] virt, [FromQuery] string id = "0")
         {

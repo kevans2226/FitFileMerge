@@ -1,0 +1,41 @@
+{
+    // Use IntelliSense to learn about possible attributes.
+    // Hover to view descriptions of existing attributes.
+    // For more information, visit: https://go.microsoft.com/fwlink/?linkid=830387
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "MergePowerFiles",
+            "type": "dotnet",
+            "request": "launch",
+            "projectPath": "${workspaceFolder}/MergePowerFiles.csproj",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "/Users/keithevans/Library/Mobile Documents/com~apple~CloudDocs/Downloads/Garmin.fit",
+                "/Users/keithevans/Library/Mobile Documents/com~apple~CloudDocs/Downloads/Wahoo.fit",
+                "/Users/keithevans/Library/Mobile Documents/com~apple~CloudDocs/Downloads/Output.fit"
+            ]
+        }
+    ],
+    "inputs": [
+        {
+            "id": "activityFit",
+            "type": "promptString",
+            "description": "Path to the activity FIT file",
+            "default": "activity.fit"
+        },
+        {
+            "id": "powerFit",
+            "type": "promptString",
+            "description": "Path to the power FIT file",
+            "default": "power.fit"
+        },
+        {
+            "id": "outputFit",
+            "type": "promptString",
+            "description": "Path for the merged FIT file",
+            "default": "merged.fit"
+        }
+    ]
+}

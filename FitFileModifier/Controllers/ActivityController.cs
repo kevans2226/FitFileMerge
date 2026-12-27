@@ -34,98 +34,91 @@ public class ActivityController : Controller
     [HttpPost("UploadFitFile")]
     public async Task<IActionResult> UploadFitFile(IFormFile file, CancellationToken cancellationToken)
     {
-        var userName = User.Identity?.Name;
+        try
+        {
+            var userName = User.Identity?.Name;
+
+            var s = file.OpenReadStream();
+            var fitDecoder = new FitDecoder(s, Dynastream.Fit.File.Activity);
             
-        var s = file.OpenReadStream();
-        var activity = FitFileLibrary.GetActivityInformation(s);
-
-        if (activity is null)
-        {
-            return BadRequest("No Activity Found"); 
-        }
-
-        string name = ""; 
-        if (activity.SubSport != SubSport.Generic)
-        {
-            name = activity.SubSport.ToString();
-        }
-        else if (activity.Sport == Sport.Generic)
-        {
-            name = activity.SportName;
-        }
-        else
-        {
-            name = activity.Sport.ToString(); 
-        }
-        
-        // Get then Name 
-        if (activity.PositionLat != null && activity.PositionLon != null)
-        {
-            var lat = ToDegrees(activity.PositionLat.Value); 
-            var lon = ToDegrees(activity.PositionLon.Value);
+            fitDecoder.Decode();
+            fitDecoder.DatabaseData.FileName = file.FileName; 
             
-            string url = $"https://nominatim.openstreetmap.org/reverse?lat={lat}&lon={lon}&format=json";
-            var response = await _httpClient.GetAsync(url);
-            if (response.IsSuccessStatusCode)
-            {
-                response.EnsureSuccessStatusCode();
+            var dbRecord = await _activityService.AddRecordCollection(fitDecoder, userName, cancellationToken);
 
-                var json = await response.Content.ReadAsStringAsync();
-                var location = JsonSerializer.Deserialize<Location>(json);
+            #region -- Old Code --
 
-                if (location != null)
-                {
-                    if (location.Address.City != null) name = $"{name} - {location.Address.City}";
-                    else if (location.Address.Village != null) name = $"{name} - {location.Address.Village}";
-                    else if (location.Address.Country != null) name = $"{name} - {location.Address.Country}";
-                    else if (location.Address.State != null) name = $"{name} - {location.Address.State}";
-                    else
-                    {
-                        Console.WriteLine("Unknown Location");
-                    }
-                }
-                else
-                {
-                    Console.WriteLine("Location is Null");
-                }
-            }
-            else
-            {
-                Console.WriteLine("Error Getting Activity Location"); 
-                Console.WriteLine($"  {url}");
-            }
+            // string name = ""; 
+            // if (activity.SubSport != SubSport.Generic)
+            // {
+            //     name = activity.SubSport.ToString();
+            // }
+            // else if (activity.Sport == Sport.Generic)
+            // {
+            //     name = activity.SportName;
+            // }
+            // else
+            // {
+            //     name = activity.Sport.ToString(); 
+            // }
+            //
+            // // Get then Name 
+            // if (activity.PositionLat != null && activity.PositionLon != null)
+            // {
+            //     var lat = ToDegrees(activity.PositionLat.Value); 
+            //     var lon = ToDegrees(activity.PositionLon.Value);
+            //     
+            //     string url = $"https://nominatim.openstreetmap.org/reverse?lat={lat}&lon={lon}&format=json";
+            //     var response = await _httpClient.GetAsync(url);
+            //     if (response.IsSuccessStatusCode)
+            //     {
+            //         response.EnsureSuccessStatusCode();
+            //
+            //         var json = await response.Content.ReadAsStringAsync();
+            //         var location = JsonSerializer.Deserialize<Location>(json);
+            //
+            //         if (location != null)
+            //         {
+            //             if (location.Address.City != null) name = $"{name} - {location.Address.City}";
+            //             else if (location.Address.Village != null) name = $"{name} - {location.Address.Village}";
+            //             else if (location.Address.Country != null) name = $"{name} - {location.Address.Country}";
+            //             else if (location.Address.State != null) name = $"{name} - {location.Address.State}";
+            //             else
+            //             {
+            //                 Console.WriteLine("Unknown Location");
+            //             }
+            //         }
+            //         else
+            //         {
+            //             Console.WriteLine("Location is Null");
+            //         }
+            //     }
+            //     else
+            //     {
+            //         Console.WriteLine("Error Getting Activity Location"); 
+            //         Console.WriteLine($"  {url}");
+            //     }
+            // }
+
+            //var actvityDb = ActivityDb.Create(activity, name);
+
+            // var dbRecord = await _activityService.AddActivity(actvityDb, cancellationToken);
+
+            #endregion
+
+            return Created($"/api/Activity/{dbRecord.Id}", dbRecord);
         }
-        
-        var actvityDb = ActivityDb.Create(activity, name);
-            
-        var directory = _configuration["AppSettings:FitFileFolder"];
-        string download = directory;
-        download = $"{download}/{activity.Sport}"; 
-
-        if (activity.SubSport != SubSport.Generic)
+        catch (Exception ex)
         {
-            download = $"{download}/{activity.SubSport}";
+            Console.WriteLine(ex.Message);
+            Console.WriteLine(ex.StackTrace);
+
+            #if DEBUG
+            return StatusCode(500, ex.Message);
+            #else 
+            return StatusCode(500, "Error"); 
+            #endif
         }
-
-        if (!Directory.Exists(download))
-        {
-            Directory.CreateDirectory(download);
-        }
-
-        var savePath = Path.Combine(download, file.FileName);
-
-        using (var stream = new FileStream(savePath, FileMode.Create))
-        {
-            await s.CopyToAsync(stream);
-        }
-
-        actvityDb.UserName = userName;
-        actvityDb.FileName = savePath; 
-        actvityDb.Id = ObjectId.GenerateNewId();
-            
-        var dbRecord = await _activityService.AddActivity(actvityDb, cancellationToken);
-            
-        return Created($"/api/Activity/{dbRecord.Id}", dbRecord); 
     }
 
     [HttpGet()]

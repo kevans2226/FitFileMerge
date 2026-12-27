@@ -17,30 +17,33 @@
               ColumnSpacing="10">
 
             <TextBlock Grid.Row="0"
-                       Text="File 1:"
+                       Text="Bike file:"
                        VerticalAlignment="Center"/>
 
             <TextBox Grid.Row="0"
                      Grid.Column="1"
-                     Name="File1TextBox"/>
+                     Name="BikeFileTextBox"/>
 
             <Button Grid.Row="0"
                     Grid.Column="2"
                     Content="Browse..."
-                    Click="BrowseFile1"/>
+                    Click="BrowseBikeFile"/>
 
             <TextBlock Grid.Row="1"
-                       Text="File 2:"
+                       Text="Virtual files:"
                        VerticalAlignment="Center"/>
 
             <TextBox Grid.Row="1"
                      Grid.Column="1"
-                     Name="File2TextBox"/>
+                     Name="VirtualFilesTextBox"
+                     AcceptsReturn="True"
+                     TextWrapping="Wrap"
+                     MinHeight="60"/>
 
             <Button Grid.Row="1"
                     Grid.Column="2"
                     Content="Browse..."
-                    Click="BrowseFile2"/>
+                    Click="BrowseVirtualFiles"/>
 
             <TextBlock Grid.Row="2"
                        Text="Output:"
@@ -57,9 +60,21 @@
 
         </Grid>
 
-        <Button Content="Combine Files"
+        <Button Name="CombineFilesButton"
+                Content="Combine Files"
                 HorizontalAlignment="Right"
                 Click="CombineFiles"/>
+
+        <ProgressBar Name="MergeProgressBar"
+                     Minimum="0"
+                     Maximum="100"
+                     Value="0"
+                     Height="20"
+                     IsVisible="False"/>
+
+        <TextBlock Name="ProgressText"
+                   Text=""
+                   IsVisible="False"/>
 
         <TextBlock Name="StatusText"
                    Text="Ready" TextWrapping="WrapWithOverflow" MaxLines="10"/>

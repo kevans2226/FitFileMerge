@@ -14,13 +14,6 @@ namespace FitFileModifierLibrary
         public event ConsoleMessageHandler ConsoleMessageEvent;
         public event PercentageDone PercentageDoneEvent;
         public event EventHandler FinsihedEvent;
-        struct ZwiftMessages
-        {
-            public int FileNumber { get; set; }
-            public uint Start { get; set; }
-            public uint End { get; set; }
-        }
-
         /// <summary>
         /// Will add the FirstLapIndex to a multi sport that may not have it.
         /// </summary>
@@ -93,30 +86,36 @@ namespace FitFileModifierLibrary
             }
         }
         /// <summary>
-        /// Merge a FIT File from a bike computer with a zwiftFile.
-        /// This will give an indoor ride from a garmin edge or wahoo element bike computer with the
-        /// added speed, gps, and elevation.
+        /// Merge Garmin activity data with Zwift speed, distance, elevation, and location data.
+        /// Garmin's other activity data is retained, and lap/session totals are recalculated.
         /// </summary>
-        /// <param name="garminFitFile">Bike Computer File</param>
-        /// <param name="zwiftFitFile">Zwift File</param>
+        /// <param name="garminStream">Bike computer FIT file.</param>
+        /// <param name="zwiftStreams">Zwift FIT files.</param>
         /// <exception cref="Exception"></exception>
         public async Task<MemoryStream> MergeFile(Stream garminStream, List<Stream> zwiftStreams)
         {
+            async Task Log(string message)
+            {
+                var handler = ConsoleMessageEvent;
+                if (handler != null) await handler(this, message);
+            }
+
             #region -- Read Zwift File --
+            // Treat each virtual file as a consecutive segment, preserving its distance
+            // contribution while making the combined distance continuous.
             List<ExtendedRecordMesg> zwiftRecords = new List<ExtendedRecordMesg>();
+            var zwiftSegments = new List<(List<ExtendedRecordMesg> Records, uint StartTimestamp, uint EndTimestamp)>();
             Sport? zwiftSport = null;
-            List<ZwiftMessages> zwiftMesages = new List<ZwiftMessages>();
-            var count = 0;
-            ushort? manufacture = null;
-            byte[] productName = null;
-            Sport? sessionSport = null;
-            FileIdMesg? fileIdMessage = null;
-            float? startAltitude = null; 
             foreach (var zwiftStream in zwiftStreams)
             {
                 FitDecoder fitZwift = new FitDecoder(zwiftStream, Dynastream.Fit.File.Activity);
                 
                 fitZwift.Decode();
+                if (fitZwift.Messages.Sessions.Count == 0)
+                {
+                    throw new Exception("The virtual file does not contain a session");
+                }
+
                 if (zwiftSport == null)
                 {
                     zwiftSport = fitZwift.Messages.Sessions[0].GetSport(); 
@@ -126,35 +125,79 @@ namespace FitFileModifierLibrary
                     throw new Exception($"The virtual files Session Sports do not match {zwiftSport?.ToString()} != {fitZwift.Messages.Sessions[0].GetSport()?.ToString()}"); 
                 }
 
-                if(PercentageDoneEvent != null) await PercentageDoneEvent?.Invoke(this, 10); 
+                if (PercentageDoneEvent != null) await PercentageDoneEvent.Invoke(this, 10);
                 
-                if (fileIdMessage == null) fileIdMessage = fitZwift.Messages.FileId;
-                else if (fileIdMessage.GetTimeCreated().GetDateTime() > fitZwift.Messages.FileId.GetTimeCreated().GetDateTime())
+                var records = fitZwift.Messages.Records
+                    .Where(record => record.GetFieldValue("Timestamp") != null)
+                    .OrderBy(record => (uint)record.GetFieldValue("Timestamp"))
+                    .ToList();
+                if (records.Count == 0)
                 {
-                    fileIdMessage = fitZwift.Messages.FileId; 
+                    throw new Exception("The virtual file does not contain timestamped records");
                 }
-                if(fitZwift.Messages.FileId.GetManufacturer() != null) manufacture = fitZwift.Messages.FileId.GetManufacturer(); 
-                if(fitZwift.Messages.FileId.GetProductName() != null) productName = fitZwift.Messages.FileId.GetProductName(); 
-                if(fitZwift.Messages.Sessions[0].GetSport() != null) sessionSport = fitZwift.Messages.Sessions[0].GetSport();
-                
-                var records = fitZwift.Messages.Records.ToList();
-                fitZwift.Messages.FileId.GetProductName(); 
-                var msg = new ZwiftMessages()
-                {
-                    FileNumber = count++,
-                    Start = records.Min(o => (uint)o.GetFieldValue("Timestamp")),
-                    End = records.Max(o => (uint)o.GetFieldValue("Timestamp"))
-                };
-                zwiftMesages.Add(msg); 
-                zwiftRecords.AddRange(records); 
+
+                zwiftSegments.Add((
+                    records,
+                    (uint)records[0].GetFieldValue("Timestamp"),
+                    (uint)records[^1].GetFieldValue("Timestamp")));
             }
 
-            startAltitude = zwiftRecords.FirstOrDefault(zr => zr.GetAltitude() != null)?.GetAltitude(); 
+            if (zwiftSegments.Count == 0)
+            {
+                throw new Exception("At least one virtual file is required");
+            }
+
+            zwiftSegments = zwiftSegments
+                .OrderBy(segment => segment.StartTimestamp)
+                .ToList();
+
+            float cumulativeVirtualDistance = 0;
+            uint previousSegmentEnd = 0;
+            for (var segmentIndex = 0; segmentIndex < zwiftSegments.Count; segmentIndex++)
+            {
+                var segment = zwiftSegments[segmentIndex];
+                if (segmentIndex > 0 && segment.StartTimestamp <= previousSegmentEnd)
+                {
+                    throw new Exception("Virtual files overlap in time; provide consecutive, non-overlapping segments");
+                }
+
+                var distanceRecords = segment.Records
+                    .Where(record => record.GetDistance() != null)
+                    .ToList();
+                if (distanceRecords.Count > 0)
+                {
+                    var segmentStartDistance = distanceRecords[0].GetDistance()!.Value;
+                    var segmentEndDistance = distanceRecords[^1].GetDistance()!.Value;
+                    if (segmentEndDistance < segmentStartDistance)
+                    {
+                        throw new Exception("A virtual file's distance decreases over time");
+                    }
+
+                    foreach (var record in distanceRecords)
+                    {
+                        record.SetDistance(
+                            record.GetDistance()!.Value - segmentStartDistance + cumulativeVirtualDistance);
+                    }
+
+                    var segmentDistance = segmentEndDistance - segmentStartDistance;
+                    cumulativeVirtualDistance += segmentDistance;
+                    await Log(
+                        $"Virtual segment {segmentIndex + 1} distance: {segmentDistance} m; " +
+                        $"cumulative distance: {cumulativeVirtualDistance} m");
+                }
+
+                zwiftRecords.AddRange(segment.Records);
+                previousSegmentEnd = segment.EndTimestamp;
+            }
+
+            zwiftRecords = zwiftRecords
+                .OrderBy(record => (uint)record.GetFieldValue("Timestamp"))
+                .ToList();
 
             // Check to ensure we have a zwift sport (should be cycling)
             if(zwiftSport == null)
             {
-                throw new Exception("Coudln't get a virtual sprot"); 
+                throw new Exception("Couldn't get a virtual sport");
             }
             #endregion
 
@@ -164,8 +207,8 @@ namespace FitFileModifierLibrary
             fitGarmin.Decode();
 
             var bikeSession = fitGarmin.Messages.Sessions.Where(o => o.GetSport() == Sport.Cycling).ToList();
-            if (bikeSession.Count() != 1) throw new Exception("More than one bike session");
-            if(PercentageDoneEvent != null) await PercentageDoneEvent?.Invoke(this, 20); 
+            if (bikeSession.Count != 1) throw new Exception("Expected exactly one cycling session");
+            if (PercentageDoneEvent != null) await PercentageDoneEvent.Invoke(this, 20);
             #endregion
             
             #region -- Check to ensure sports match -- 
@@ -176,71 +219,272 @@ namespace FitFileModifierLibrary
             #endregion
             
             #region -- Records -- 
-            var garminRecords = fitGarmin.Messages.Records.OrderBy(o => o.GetTimestamp().GetTimeStamp()).ToList();
+            // Keep each Garmin record as the base so its heart rate, power, and other fields survive.
+            var garminRecords = fitGarmin.Messages.Records
+                .Where(record => record.GetFieldValue("Timestamp") != null)
+                .OrderBy(o => o.GetTimestamp().GetTimeStamp())
+                .ToList();
+            if (garminRecords.Count == 0)
+            {
+                throw new Exception("The bike computer file does not contain timestamped records");
+            }
+
+            var garminStartTimestamp = (uint)garminRecords[0].GetFieldValue("Timestamp");
+            var zwiftStartTimestamp = (uint)zwiftRecords[0].GetFieldValue("Timestamp");
+            // Align elapsed time from each file's first sample; their clock start times can differ.
+            uint ToZwiftTimestamp(uint garminTimestamp) =>
+                zwiftStartTimestamp + (garminTimestamp - garminStartTimestamp);
+
             var newMessage = new List<Mesg>();
 
             float distance = 0;
-            uint previousTimeStamp = ((uint?)fitGarmin.Messages.Records[0].GetFieldValue("Timestamp")).Value; 
+            uint? previousTimeStamp = null;
+            double? previousSpeed = null;
+            var timerPaused = false;
+            var zwiftIndex = 0;
+            // Limit interpolation to a 5-second bracket or a sample within 2 seconds.
+            const uint maxInterpolationGapSeconds = 5;
+            const uint maxNearestSampleSeconds = 2;
+
+            double? ReadZwiftAltitude(ExtendedRecordMesg record) =>
+                record.GetAltitude() ?? record.GetEnhancedAltitude();
+            double? ReadZwiftSpeed(ExtendedRecordMesg record) =>
+                record.GetSpeed() ?? record.GetEnhancedSpeed();
+            double? ReadZwiftDistance(ExtendedRecordMesg record) => record.GetDistance();
+            double? ReadZwiftField(ExtendedRecordMesg record, string name)
+            {
+                var value = record.GetFieldValue(name);
+                return value == null ? null : Convert.ToDouble(value);
+            }
+
+            // Find the surrounding Zwift samples. Interpolate only across short gaps, or use a
+            // nearby sample; return null for longer gaps rather than copying stale data.
+            double? InterpolateZwiftValue(uint timestamp, Func<ExtendedRecordMesg, double?> getValue)
+            {
+                while (zwiftIndex < zwiftRecords.Count &&
+                       (uint)zwiftRecords[zwiftIndex].GetFieldValue("Timestamp") < timestamp)
+                {
+                    zwiftIndex++;
+                }
+
+                var after = zwiftIndex < zwiftRecords.Count ? zwiftRecords[zwiftIndex] : null;
+                var before = zwiftIndex > 0 ? zwiftRecords[zwiftIndex - 1] : null;
+                if (after != null && (uint)after.GetFieldValue("Timestamp") == timestamp)
+                {
+                    var exactValue = getValue(after);
+                    if (exactValue != null) return exactValue;
+                }
+
+                var beforeTimestamp = before == null ? (uint?)null : (uint)before.GetFieldValue("Timestamp");
+                var afterTimestamp = after == null ? (uint?)null : (uint)after.GetFieldValue("Timestamp");
+                var beforeValue = before == null ? null : getValue(before);
+                var afterValue = after == null ? null : getValue(after);
+
+                if (beforeTimestamp != null && afterTimestamp != null &&
+                    afterTimestamp > beforeTimestamp &&
+                    afterTimestamp - beforeTimestamp <= maxInterpolationGapSeconds &&
+                    beforeValue != null && afterValue != null)
+                {
+                    var proportion = (double)(timestamp - beforeTimestamp.Value) /
+                                    (afterTimestamp.Value - beforeTimestamp.Value);
+                    return beforeValue + (afterValue - beforeValue) * proportion;
+                }
+
+                if (beforeTimestamp != null &&
+                    timestamp - beforeTimestamp.Value <= maxNearestSampleSeconds && beforeValue != null)
+                    return beforeValue;
+                if (afterTimestamp != null &&
+                    afterTimestamp.Value - timestamp <= maxNearestSampleSeconds && afterValue != null)
+                    return afterValue;
+
+                return null;
+            }
+
             foreach (var garminR in garminRecords)
             {
                 uint garminTimeStamp = (uint)garminR.GetFieldValue("Timestamp");
-                var zwiftR = zwiftRecords.FirstOrDefault(rec => rec.GetFieldValue("Timestamp").Equals(garminTimeStamp));
-
+                var zwiftTimestamp = ToZwiftTimestamp(garminTimeStamp);
                 var newRec = garminR;
 
-                if (zwiftR == null)
+                var zwiftSpeed = InterpolateZwiftValue(zwiftTimestamp, ReadZwiftSpeed);
+                var zwiftDistance = InterpolateZwiftValue(zwiftTimestamp, ReadZwiftDistance);
+                var speed = zwiftSpeed ?? garminR.GetSpeed() ?? garminR.GetEnhancedSpeed();
+                // FIT speed is meters/second and distance is meters. When Zwift distance is
+                // missing, integrate the average speed over the elapsed seconds between records.
+                if (garminR.EventType == EventType.Stop)
                 {
-                    if (garminR.Fields.Any(f => f.Name == "Distance"))
-                    {
-                        var speed = garminR.GetSpeed() ?? 0;
-                        distance += speed; 
-                        newRec.SetSpeed(speed);
-                        newRec.SetDistance(distance); 
-                    }
+                    timerPaused = true;
+                    previousTimeStamp = null;
+                    previousSpeed = null;
                 }
-                else
+                else if (garminR.EventType == EventType.Start)
                 {
-                    var speed = zwiftR.GetSpeed() ?? 0; 
-                    var altitude = zwiftR.GetAltitude() ?? zwiftR.GetEnhancedAltitude() ?? 0; 
-                    distance += speed;
+                    timerPaused = false;
+                    previousTimeStamp = garminTimeStamp;
+                    previousSpeed = 0;
+                }
 
-                    newRec.SetDistance(distance);
-                    newRec.SetSpeed(speed);
-                    newRec.SetAltitude(altitude); 
-                    
-                    var lat = (int)(zwiftR.GetFieldValue("PositionLat") ?? 0);
-                    var lng = (int)(zwiftR.GetFieldValue("PositionLong") ?? 0);
-
-                    if (lat != 0 && lng != 0)
+                if (speed != null)
+                {
+                    if (zwiftDistance == null && !timerPaused &&
+                        previousTimeStamp != null && previousSpeed != null &&
+                        garminTimeStamp > previousTimeStamp.Value)
                     {
-                        newRec.SetFieldValue("PositionLat", lat);
-                        newRec.SetFieldValue("PositionLong", lng);
+                        var elapsedSeconds = garminTimeStamp - previousTimeStamp.Value;
+                        distance += (float)((previousSpeed.Value + speed.Value) * 0.5 * elapsedSeconds);
                     }
-                    
+
+                    newRec.SetSpeed((float)speed.Value);
+                    previousSpeed = timerPaused ? 0 : speed;
+                }
+
+                if (zwiftDistance != null) distance = (float)zwiftDistance.Value;
+                newRec.SetDistance(distance);
+
+                // Replace elevation and coordinates only when a corresponding Zwift value exists.
+                var altitude = InterpolateZwiftValue(zwiftTimestamp, ReadZwiftAltitude);
+                if (altitude != null) newRec.SetAltitude((float)altitude.Value);
+
+                var latitude = InterpolateZwiftValue(zwiftTimestamp, record =>
+                    ReadZwiftField(record, "PositionLat"));
+                var longitude = InterpolateZwiftValue(zwiftTimestamp, record =>
+                    ReadZwiftField(record, "PositionLong"));
+                if (latitude != null && longitude != null)
+                {
+                    newRec.SetFieldValue("PositionLat", (int)Math.Round(latitude.Value));
+                    newRec.SetFieldValue("PositionLong", (int)Math.Round(longitude.Value));
+                }
+
 #if DEBUG
-                    if(ConsoleMessageEvent != null) await ConsoleMessageEvent?.Invoke(this, $"Distance: {newRec.GetDistance()}    Speed: {newRec.GetSpeed()}  Altitude: {altitude}");
+                if (ConsoleMessageEvent != null)
+                    await Log($"Distance: {newRec.GetDistance()}    Speed: {newRec.GetSpeed()}  Altitude: {altitude}");
 #endif
-                }
 
                 newMessage.Add(newRec);
-
-
+                if (speed != null) previousTimeStamp = garminTimeStamp;
             }
-            if(PercentageDoneEvent != null) await PercentageDoneEvent?.Invoke(this, 30);
+            if (PercentageDoneEvent != null) await PercentageDoneEvent.Invoke(this, 30);
             #endregion
 
             #region -- Set Laps -- 
             var laps = fitGarmin.Messages.Laps.ToList();
             var newLaps = new List<LapMesg>();
-            foreach (var l in laps)
+            // Use one continuous elevation sequence for activity totals and assign each change
+            // to the lap containing its later sample, avoiding double-counting lap boundaries.
+            var altitudeSamples = newMessage
+                .Where(message => message.GetFieldValue("Timestamp") != null &&
+                                  message.GetFieldValue("Altitude") != null)
+                .OrderBy(message => (uint)message.GetFieldValue("Timestamp"))
+                .ToList();
+            var lapAscent = new decimal[laps.Count];
+            var lapDescent = new decimal[laps.Count];
+            decimal activityAscent = 0;
+            decimal activityDescent = 0;
+
+            int GetLapIndexForTimestamp(uint timestamp)
             {
+                var matchingLapIndex = -1;
+                uint matchingLapStart = 0;
+                var fallbackLapIndex = -1;
+                uint fallbackLapStart = 0;
+
+                for (var index = 0; index < laps.Count; index++)
+                {
+                    var lapStart = (uint)laps[index].GetFieldValue("StartTime");
+                    var lapEnd = laps[index].GetTimestamp().GetTimeStamp();
+                    if (lapStart <= timestamp &&
+                        (fallbackLapIndex == -1 || lapStart >= fallbackLapStart))
+                    {
+                        fallbackLapIndex = index;
+                        fallbackLapStart = lapStart;
+                    }
+
+                    if (timestamp > lapStart && timestamp <= lapEnd &&
+                        (matchingLapIndex == -1 || lapStart >= matchingLapStart))
+                    {
+                        matchingLapIndex = index;
+                        matchingLapStart = lapStart;
+                    }
+                }
+
+                return matchingLapIndex >= 0 ? matchingLapIndex : fallbackLapIndex;
+            }
+
+            for (var index = 1; index < altitudeSamples.Count; index++)
+            {
+                var previousAltitude = Convert.ToDecimal(altitudeSamples[index - 1].GetFieldValue("Altitude"));
+                var currentAltitude = Convert.ToDecimal(altitudeSamples[index].GetFieldValue("Altitude"));
+                var difference = currentAltitude - previousAltitude;
+                var currentTimestamp = (uint)altitudeSamples[index].GetFieldValue("Timestamp");
+                var lapIndex = GetLapIndexForTimestamp(currentTimestamp);
+
+                // Ignore jumps of 50 meters or more as likely elevation spikes.
+                if (difference < 50 && difference > -50)
+                {
+                    if (difference > 0)
+                    {
+                        activityAscent += difference;
+                        if (lapIndex >= 0) lapAscent[lapIndex] += difference;
+                    }
+                    else if (difference < 0)
+                    {
+                        activityDescent += Math.Abs(difference);
+                        if (lapIndex >= 0) lapDescent[lapIndex] += Math.Abs(difference);
+                    }
+                }
+            }
+
+            void ReconcileLapTotal(
+                decimal activityTotal,
+                decimal[] lapTotals,
+                Func<LapMesg, ushort?> getTotal,
+                Action<LapMesg, ushort> setTotal)
+            {
+                // FIT lap ascent/descent fields are whole meters. Distribute rounding remainder
+                // so the sum of rounded lap totals equals the rounded activity total.
+                var adjustment = (int)Math.Round(activityTotal) -
+                                 newLaps.Sum(lap => (int)(getTotal(lap) ?? 0));
+                if (adjustment == 0 || newLaps.Count == 0) return;
+
+                var adjustmentDirection = Math.Sign(adjustment);
+                var lapOrder = Enumerable.Range(0, newLaps.Count)
+                    .OrderByDescending(index => adjustmentDirection > 0
+                        ? lapTotals[index] - Math.Floor(lapTotals[index])
+                        : Math.Ceiling(lapTotals[index]) - lapTotals[index])
+                    .ToList();
+
+                while (adjustment != 0)
+                {
+                    var changed = false;
+                    foreach (var index in lapOrder)
+                    {
+                        var currentTotal = (int)(getTotal(newLaps[index]) ?? 0);
+                        var adjustedTotal = currentTotal + adjustmentDirection;
+                        if (adjustedTotal < 0 || adjustedTotal > ushort.MaxValue) continue;
+
+                        setTotal(newLaps[index], (ushort)adjustedTotal);
+                        adjustment -= adjustmentDirection;
+                        changed = true;
+                        if (adjustment == 0) break;
+                    }
+
+                    if (!changed) break;
+                }
+            }
+
+            for (var lapIndex = 0; lapIndex < laps.Count; lapIndex++)
+            {
+                var l = laps[lapIndex];
                 var newLap = l;
 
                 var startTime = (uint)l.GetFieldValue("StartTime");
                 var durationTime = (Single)l.GetFieldValue("TotalElapsedTime");
-                var endTime = startTime + (uint)durationTime;
+                // The lap timestamp is its actual end; elapsed time can be fractional and rounded.
+                var endTime = l.GetTimestamp().GetTimeStamp();
 
-                var lapRecords = newMessage.Where(o => (uint)o.GetFieldValue("Timestamp") >= startTime && (uint)o.GetFieldValue("Timestamp") < endTime)
+                var lapRecords = newMessage.Where(o => o.GetFieldValue("Timestamp") != null &&
+                                                       (uint)o.GetFieldValue("Timestamp") >= startTime &&
+                                                       (uint)o.GetFieldValue("Timestamp") <= endTime)
                                         .OrderBy(o => (uint)o.GetFieldValue("Timestamp"))
                                         .ToList();
 
@@ -271,76 +515,55 @@ namespace FitFileModifierLibrary
                 #region -- Distance --
                 float dist = 0;
                 {
-                    var firstRec = lapRecords.FirstOrDefault(o => o.GetFieldValue("Distance") != null);
-                    var lastRec = lapRecords.LastOrDefault(o => o.GetFieldValue("Distance") != null);
+                    // Interpolate cumulative distance at the lap boundaries, then subtract.
+                    var beforeStart = newMessage.LastOrDefault(o => o.GetFieldValue("Timestamp") != null &&
+                                                                    (uint)o.GetFieldValue("Timestamp") <= startTime);
+                    var afterStart = newMessage.FirstOrDefault(o => o.GetFieldValue("Timestamp") != null &&
+                                                                    (uint)o.GetFieldValue("Timestamp") >= startTime);
+                    var beforeEnd = newMessage.LastOrDefault(o => o.GetFieldValue("Timestamp") != null &&
+                                                                  (uint)o.GetFieldValue("Timestamp") <= endTime);
+                    var afterEnd = newMessage.FirstOrDefault(o => o.GetFieldValue("Timestamp") != null &&
+                                                                  (uint)o.GetFieldValue("Timestamp") >= endTime);
 
-                    if (firstRec != null && lastRec != null)
+                    float DistanceAtBoundary(Mesg? before, Mesg? after, double timestamp)
                     {
-                        var firstDistance = (Single)firstRec.GetFieldValue("Distance");
-                        var lastDistance = (Single)lastRec.GetFieldValue("Distance");
+                        if (before == null) return after == null ? 0 : Convert.ToSingle(after.GetFieldValue("Distance") ?? 0);
+                        var beforeTimestamp = (uint)before.GetFieldValue("Timestamp");
+                        var beforeDistance = Convert.ToSingle(before.GetFieldValue("Distance") ?? 0);
+                        if (after == null) return beforeDistance;
 
-                        dist = lastDistance - firstDistance;
+                        var afterTimestamp = (uint)after.GetFieldValue("Timestamp");
+                        var afterDistance = Convert.ToSingle(after.GetFieldValue("Distance") ?? beforeDistance);
+                        if (beforeTimestamp == afterTimestamp) return beforeDistance;
 
-                        newLap.SetTotalDistance(float.Parse(dist.ToString()));
+                        var fraction = (timestamp - beforeTimestamp) / (afterTimestamp - beforeTimestamp);
+                        return beforeDistance + (float)((afterDistance - beforeDistance) * fraction);
                     }
-                    else
-                    {
-                        newLap.SetTotalDistance(0f); 
-                    }
+
+                    var startDistance = DistanceAtBoundary(beforeStart, afterStart, startTime);
+                    var endDistance = DistanceAtBoundary(beforeEnd, afterEnd, endTime);
+                    dist = Math.Max(0, endDistance - startDistance);
+                    newLap.SetTotalDistance(dist);
                 }
                 
                 #endregion
 
                 #region -- Altitude -- 
                 {
+                    var totalAscent = Math.Min(Math.Round(lapAscent[lapIndex]), ushort.MaxValue);
+                    var totalDescent = Math.Min(Math.Round(lapDescent[lapIndex]), ushort.MaxValue);
+                    newLap.SetTotalAscent((ushort)totalAscent);
+                    newLap.SetTotalDescent((ushort)totalDescent);
+
                     var altRecords = lapRecords.Where(o => o.GetFieldValue("Altitude") != null).ToList();
-                    if (altRecords.Count > 1)
+                    if (altRecords.Any(o => Convert.ToSingle(o.GetFieldValue("Altitude")) != 0))
                     {
-                        var previousRec = decimal.Parse(altRecords[0].GetFieldValue("Altitude").ToString());
-                        decimal totalAscent = 0;
-                        decimal totalDescent = 0;
-                        for (var a = 1; a < altRecords.Count; a++)
-                        {
-                            var currentRec = decimal.Parse(altRecords[a].GetFieldValue("Altitude").ToString());
-                            var dif = currentRec - previousRec;
-
-                            if (dif < 50 && dif > -50)
-                            {
-                                if (dif > 0) totalAscent += dif;
-                                else if (dif < 0) totalDescent += Math.Abs(dif);
-                            }
-
-                            previousRec = currentRec;
-                        }
-                        
-                        totalAscent = Math.Abs(totalAscent); 
-                        await ConsoleMessageEvent?.Invoke(this, $"Altitude: {totalAscent}    Distance: {totalDescent}");
-                         
-                        if(totalAscent > ushort.MaxValue) totalAscent = ushort.MaxValue; 
-                        if(totalAscent > 0) newLap.SetTotalAscent((ushort)totalAscent);
-
-                        totalDescent = Math.Abs(totalDescent);
-                        await ConsoleMessageEvent?.Invoke(this, $"Total Descent: {totalDescent}");
-                        
-                        if(totalDescent > ushort.MaxValue) totalDescent = ushort.MaxValue; 
-                        if(totalDescent > 0) newLap.SetTotalDescent((ushort)totalDescent);
-                        
-                        #region -- Min Max and Avg Alt --
-
-                        if (altRecords.Any(o => (float)o.GetFieldValue("Altitude") != 0))
-                        {
-                            var avgAlt = altRecords.Where(o => (float)o.GetFieldValue("Altitude") != 0)
-                                .Average(o => (float)o.GetFieldValue("Altitude"));
-                            var maxAlt = altRecords.Max(o => (float)o.GetFieldValue("Altitude"));
-                            var minAlt = altRecords.Where(o => (float)o.GetFieldValue("Altitude") != 0)
-                                .Min(o => (float)o.GetFieldValue("Altitude"));
-
-                            newLap.SetAvgAltitude(avgAlt);
-                            newLap.SetMaxAltitude(maxAlt);
-                            newLap.SetMinAltitude(minAlt);
-                        }
-
-                        #endregion 
+                        var nonZeroAltitudeRecords = altRecords
+                            .Where(o => Convert.ToSingle(o.GetFieldValue("Altitude")) != 0)
+                            .ToList();
+                        newLap.SetAvgAltitude(nonZeroAltitudeRecords.Average(o => Convert.ToSingle(o.GetFieldValue("Altitude"))));
+                        newLap.SetMaxAltitude(altRecords.Max(o => Convert.ToSingle(o.GetFieldValue("Altitude"))));
+                        newLap.SetMinAltitude(nonZeroAltitudeRecords.Min(o => Convert.ToSingle(o.GetFieldValue("Altitude"))));
                     }
                 }
                 #endregion
@@ -350,13 +573,20 @@ namespace FitFileModifierLibrary
                     var speedRecs = lapRecords.Where(o => o.GetFieldValue("Speed") != null).ToList();
                     if (speedRecs.Any())
                     {
-                        var avgEnhancedSpeed = dist / durationTime;  //speedRecs.Average(o => (float)o.GetFieldValue("Speed"));
-                        var maxSpeed = speedRecs.Max(o => (float)o.GetFieldValue("Speed"));
-                        var avgSpeed = speedRecs.Average(o => (float)o.GetFieldValue("Speed"));
-
-                        newLap.SetAvgSpeed(avgSpeed);
-                        newLap.SetMaxSpeed(maxSpeed);
-                        newLap.SetEnhancedAvgSpeed(avgEnhancedSpeed);
+                        var timerTime = newLap.GetTotalTimerTime() ?? durationTime;
+                        if (timerTime > 0)
+                        {
+                            var averageSpeed = dist / timerTime;
+                            newLap.SetAvgSpeed(averageSpeed);
+                            newLap.SetEnhancedAvgSpeed(averageSpeed);
+                        }
+                        newLap.SetMaxSpeed(speedRecs.Max(o => (float)o.GetFieldValue("Speed")));
+                    }
+                    else if (durationTime > 0)
+                    {
+                        var averageSpeed = dist / durationTime;
+                        newLap.SetAvgSpeed(averageSpeed);
+                        newLap.SetEnhancedAvgSpeed(averageSpeed);
                     }
                 }
                 #endregion
@@ -365,7 +595,10 @@ namespace FitFileModifierLibrary
                 
             }
 
-            if(PercentageDoneEvent != null) await PercentageDoneEvent?.Invoke(this, 40);
+            ReconcileLapTotal(activityAscent, lapAscent, lap => lap.GetTotalAscent(), (lap, total) => lap.SetTotalAscent(total));
+            ReconcileLapTotal(activityDescent, lapDescent, lap => lap.GetTotalDescent(), (lap, total) => lap.SetTotalDescent(total));
+
+            if (PercentageDoneEvent != null) await PercentageDoneEvent.Invoke(this, 40);
             #endregion
 
             #region -- Sessions -- 
@@ -389,23 +622,27 @@ namespace FitFileModifierLibrary
                     throw new Exception("No Start Position found in the file"); 
                 }
 
-                if(PercentageDoneEvent != null) await PercentageDoneEvent?.Invoke(this, 45);
+                if (PercentageDoneEvent != null) await PercentageDoneEvent.Invoke(this, 45);
             }
             #endregion
 
             #region -- Distance / Speed -- 
             {
-                var totalDistance = newLaps.Sum(o => (Single)o.GetFieldValue("TotalDistance"));
-                //var maxTotalDistance = newLaps.Max(o => (Single)o.GetFieldValue("TotalDistance"));
-                
-                var avgSpeed = newLaps.Where(o => o.GetAvgSpeed() != null).Average(o => o.GetAvgSpeed()); 
+                // The last merged record holds cumulative distance; compute session average from
+                // that total and the Garmin timer duration instead of averaging lap averages.
+                var totalDistance = newMessage
+                    .OfType<ExtendedRecordMesg>()
+                    .LastOrDefault()
+                    ?.GetDistance() ?? 0;
                 newSession.SetTotalDistance(totalDistance);
 
-                var totalElaspeTime = (float)newSession.GetTotalTimerTime();
-                var avgEnhanceSpeed = totalDistance / totalElaspeTime;
-
-                newSession.SetAvgSpeed(avgSpeed);
-                newSession.SetEnhancedAvgSpeed(avgEnhanceSpeed); 
+                var totalElapsedTime = newSession.GetTotalTimerTime() ?? 0;
+                if (totalElapsedTime > 0)
+                {
+                    var averageSpeed = totalDistance / totalElapsedTime;
+                    newSession.SetAvgSpeed(averageSpeed);
+                    newSession.SetEnhancedAvgSpeed(averageSpeed);
+                }
                 float? maxSpeed = 0; 
 
                 newLaps.ForEach(ms => { 
@@ -419,92 +656,85 @@ namespace FitFileModifierLibrary
                 
                 if(maxSpeed > 0) newSession.SetMaxSpeed(maxSpeed);
                 
-                if(PercentageDoneEvent != null) await PercentageDoneEvent?.Invoke(this, 50);
+                if (PercentageDoneEvent != null) await PercentageDoneEvent.Invoke(this, 50);
             }
 
             #endregion
 
             #region -- Altitude -- 
             {
-                decimal? totalAscent = 0; 
-                decimal? totalDescent = 0; 
+                // Reuse the continuous record-to-record elevation changes so lap rounding does
+                // not inflate the session ascent or descent.
+                decimal? totalAscent = activityAscent;
+                decimal? totalDescent = activityDescent;
 
-                // Doing the For loop since we got InvalidOperationException when we trited to do sum.
-                float? sessionMinAlt = null;
-                float? sessionMaxAlt = null; 
-                    
-                newLaps.ForEach(nl => { 
-                    if(nl.GetTotalAscent() != null) totalAscent += (decimal)nl.GetTotalAscent(); 
-                    if(nl.GetTotalDescent() != null) totalDescent += (decimal)nl.GetTotalDescent(); 
-                    
-                    var minAltitude = nl.GetMinAltitude();
-                    var maxAltitude = nl.GetMaxAltitude();
-                    
-                    if(sessionMinAlt == null) sessionMinAlt = minAltitude;
-                    if(sessionMaxAlt == null) sessionMaxAlt = maxAltitude;
-                    
-                    if (sessionMinAlt > minAltitude) sessionMinAlt = minAltitude.Value;
-                    if (sessionMaxAlt < maxAltitude) sessionMaxAlt = maxAltitude.Value;
-                });
+                var nonZeroSessionAltitudeSamples = altitudeSamples
+                    .Where(message => Convert.ToSingle(message.GetFieldValue("Altitude")) != 0)
+                    .ToList();
+                float? sessionMinAlt = nonZeroSessionAltitudeSamples.Count > 0
+                    ? nonZeroSessionAltitudeSamples.Min(message => Convert.ToSingle(message.GetFieldValue("Altitude")))
+                    : null;
+                float? sessionMaxAlt = nonZeroSessionAltitudeSamples.Count > 0
+                    ? nonZeroSessionAltitudeSamples.Max(message => Convert.ToSingle(message.GetFieldValue("Altitude")))
+                    : null;
 
-                await ConsoleMessageEvent?.Invoke(this, $"Total Ascent: {totalAscent}");
+                await Log($"Total Ascent: {totalAscent}");
                 Console.WriteLine($"Total Descent: {totalDescent}");
                 
                 
                 if(totalAscent != null) { 
                     if(totalAscent < 0) totalAscent = 0; 
                     else if (totalAscent > ushort.MaxValue) totalAscent = ushort.MaxValue;
-                    await ConsoleMessageEvent?.Invoke(this, $"Adjusted Total  Ascent {totalAscent}"); 
-                    newSession.SetTotalAscent((ushort)totalAscent);
+                    await Log($"Adjusted Total  Ascent {totalAscent}");
+                    newSession.SetTotalAscent((ushort)Math.Round(totalAscent.Value));
                 }
                 if(totalDescent != null) { 
                     if(totalDescent < 0) totalDescent = 0; 
                     else if (totalDescent > ushort.MaxValue) totalDescent = ushort.MaxValue;
-                    await ConsoleMessageEvent?.Invoke(this, $"Adjusted Total Descent {totalDescent}");
-                    newSession.SetTotalDescent((ushort)totalDescent);
+                    await Log($"Adjusted Total Descent {totalDescent}");
+                    newSession.SetTotalDescent((ushort)Math.Round(totalDescent.Value));
                 }
 
                 if (sessionMinAlt != null) newSession.SetMinAltitude(sessionMinAlt);
                 if (sessionMaxAlt != null) newSession.SetMaxAltitude(sessionMaxAlt);
 
-                if(PercentageDoneEvent != null) await PercentageDoneEvent?.Invoke(this, 55); 
+                if (PercentageDoneEvent != null) await PercentageDoneEvent.Invoke(this, 55);
             }
             #endregion
             
-            #region -- Find Min --
-
-            if (startAltitude != null)
-            {
-                newMessage.Where(nm => nm.GetFieldValue("Altitude") == null).ToList().ForEach(m =>
-                {
-                    m.SetFieldValue("Altitude", startAltitude);
-                });
-            }
-            if(PercentageDoneEvent != null) await PercentageDoneEvent?.Invoke(this, 57);
-            #endregion 
-
+            if (PercentageDoneEvent != null) await PercentageDoneEvent.Invoke(this, 57);
             newSession.SetSubSport(SubSport.VirtualActivity);
             #endregion
 
-            if(PercentageDoneEvent != null) await ConsoleMessageEvent?.Invoke(this, $"Session:      Avg Speed {newSession.GetAvgSpeed()} Distance: {newSession.GetTotalDistance()}");
+            await Log($"Session:      Avg Speed {newSession.GetAvgSpeed()} Distance: {newSession.GetTotalDistance()}");
             
             #region -- Add the Messages that are not Record types -- 
+            // Keep Garmin's other activity message types; only the record measurements above
+            // are replaced with Zwift data.
 
             newMessage.AddRange(fitGarmin.Messages.Events); 
-            await ConsoleMessageEvent?.Invoke(this, $"Added Events {fitGarmin.Messages.Events.Count}");
+            await Log($"Added Events {fitGarmin.Messages.Events.Count}");
             newMessage.AddRange(fitGarmin.Messages.ClimbPros);
-            await ConsoleMessageEvent?.Invoke(this, $"Addded Climb Pros {fitGarmin.Messages.ClimbPros.Count}"); 
+            await Log($"Addded Climb Pros {fitGarmin.Messages.ClimbPros.Count}");
             newMessage.AddRange(fitGarmin.Messages.HeartRateVariabilites);
-            await ConsoleMessageEvent?.Invoke(this, $"Added Heart Rate Variabilities {fitGarmin.Messages.HeartRateVariabilites.Count}");
+            await Log($"Added Heart Rate Variabilities {fitGarmin.Messages.HeartRateVariabilites.Count}");
             newMessage.AddRange(fitGarmin.Messages.HeartRates);
-            await ConsoleMessageEvent?.Invoke(this, $"Added Heart Rates {fitGarmin.Messages.HeartRates.Count}");
+            await Log($"Added Heart Rates {fitGarmin.Messages.HeartRates.Count}");
             newMessage.AddRange(fitGarmin.Messages.SegmentLaps);
-            await ConsoleMessageEvent?.Invoke(this, $"Added Segment Laps {fitGarmin.Messages.SegmentLaps.Count}");
-            if(PercentageDoneEvent != null) await PercentageDoneEvent?.Invoke(this, 60);
+            await Log($"Added Segment Laps {fitGarmin.Messages.SegmentLaps.Count}");
+            newMessage.AddRange(fitGarmin.Messages.Lengths);
+            newMessage.AddRange(fitGarmin.Messages.CoursePoints);
+            newMessage.AddRange(fitGarmin.Messages.GyroscopeData);
+            newMessage.AddRange(fitGarmin.Messages.PowerZones);
+            newMessage.AddRange(fitGarmin.Messages.OtherMessages);
+            if (fitGarmin.Messages.Course != null) newMessage.Add(fitGarmin.Messages.Course);
+            if (fitGarmin.Messages.Software != null) newMessage.Add(fitGarmin.Messages.Software);
+            if (fitGarmin.Messages.FileCreator != null) newMessage.Add(fitGarmin.Messages.FileCreator);
+            if (PercentageDoneEvent != null) await PercentageDoneEvent.Invoke(this, 60);
             #endregion
             
             var messageInNewFile = newMessage.OrderBy(m => m.GetFieldValue("Timestamp")).ToList();
-            await ConsoleMessageEvent?.Invoke(this, $"Sorted Messages {messageInNewFile.Count}");
+            await Log($"Sorted Messages {messageInNewFile.Count}");
             
             var skipWorkout = false;
             
@@ -517,36 +747,37 @@ namespace FitFileModifierLibrary
             Encode encoder = new Encode(ProtocolVersion.V20);
 
             // Write the FIT header to the output stream
-            await ConsoleMessageEvent?.Invoke(this, "Opening Stream"); 
+            await Log("Opening Stream");
             encoder.Open(memoryStream);
 
             // Write the messages to the file, in the proper sequence
+            // FIT requires the file identity and device/profile metadata before timed activity messages.
             encoder.Write(fitGarmin.Messages.FileId);
             // encoder.Write(fileIdMessage);
-            await ConsoleMessageEvent?.Invoke(this, "Writing File Id");
+            await Log("Writing File Id");
             
             foreach (var di in fitGarmin.Messages.DeviceInfos)
             {
                 encoder.Write(di);
             }
-            await ConsoleMessageEvent?.Invoke(this, $"Added Device Infos {fitGarmin.Messages.DeviceInfos.Count}");
+            await Log($"Added Device Infos {fitGarmin.Messages.DeviceInfos.Count}");
             if (fitGarmin.Messages.DeviceSettings != null)
             {
                 encoder.Write(fitGarmin.Messages.DeviceSettings);
-                await ConsoleMessageEvent?.Invoke(this, "Writing Device Settings"); 
+                await Log("Writing Device Settings");
             } 
             
             encoder.Write(fitGarmin.Messages.UserProfile);
-            await ConsoleMessageEvent?.Invoke(this, "Writing User Profile");
+            await Log("Writing User Profile");
 
             if (fitGarmin.Messages.Sport != null)
             {
                 encoder.Write(fitGarmin.Messages.Sport); 
-                await ConsoleMessageEvent?.Invoke(this, "Writing Sport");
+                await Log("Writing Sport");
             }
 
             encoder.Write(fitGarmin.Messages.ZonesTarget);
-            await ConsoleMessageEvent?.Invoke(this, "Writing Zone Targets"); 
+            await Log("Writing Zone Targets");
 
             #region -- Workout Section --
 
@@ -555,20 +786,20 @@ namespace FitFileModifierLibrary
                 if (fitGarmin.Messages.TrainingFile != null)
                 {
                     encoder.Write(fitGarmin.Messages.TrainingFile);
-                    await ConsoleMessageEvent?.Invoke(this, "Writing Training File");
+                    await Log("Writing Training File");
                 }
 
                 if (fitGarmin.Messages.Workout != null)
                 {
                     encoder.Write(fitGarmin.Messages.Workout);
-                    await ConsoleMessageEvent?.Invoke(this, "Wrote Workout");
+                    await Log("Wrote Workout");
                 }
 
                 if (fitGarmin.Messages.WorkoutSteps != null)
                 {
                     try
                     {
-                        await ConsoleMessageEvent?.Invoke(this,$"Starting to write Workout steps {fitGarmin.Messages.WorkoutSteps.Count}");
+                        await Log($"Starting to write Workout steps {fitGarmin.Messages.WorkoutSteps.Count}");
                         int intCount = 0;
 
                         using var cts = new CancellationTokenSource();
@@ -600,31 +831,31 @@ namespace FitFileModifierLibrary
 
             #endregion 
 
-            await ConsoleMessageEvent?.Invoke(this, "Starting to write Messages");
+            await Log("Starting to write Messages");
             decimal countMessage = 0;
             foreach (Mesg message in messageInNewFile)
             {
                 encoder.Write(message);
                 var f = (++countMessage / messageInNewFile.Count) * 30;
-                if(PercentageDoneEvent != null) await PercentageDoneEvent?.Invoke(this, f + 60);
+                if (PercentageDoneEvent != null) await PercentageDoneEvent.Invoke(this, f + 60);
             }   
-            await ConsoleMessageEvent?.Invoke(this, "Finished Writing Messages");
+            await Log("Finished Writing Messages");
             foreach (var l in newLaps)
             {
                 encoder.Write(l);
             }
-            await ConsoleMessageEvent?.Invoke(this, $"Writing Laps  {newLaps.Count}");
+            await Log($"Writing Laps  {newLaps.Count}");
             encoder.Write(newSession);
-            await ConsoleMessageEvent?.Invoke(this, "Wrote Session"); 
+            await Log("Wrote Session");
             encoder.Write(fitGarmin.Messages.Activity);
-            await ConsoleMessageEvent?.Invoke(this, "Wrote Activity"); 
+            await Log("Wrote Activity");
             encoder.Close();
-            await ConsoleMessageEvent?.Invoke(this, "Closed Stream"); 
+            await Log("Closed Stream");
             // Close the output stream
 
             EventArgs arg = new EventArgs(); 
             FinsihedEvent?.Invoke(this, arg);
-            if(PercentageDoneEvent != null) await PercentageDoneEvent?.Invoke(this, 100); 
+            if (PercentageDoneEvent != null) await PercentageDoneEvent.Invoke(this, 100);
             return memoryStream; 
 
         }

@@ -109,7 +109,8 @@ class Program
     {
         Console.WriteLine("MergeFitFile"); 
         Console.WriteLine(" --bike <bike file>          File from bike computer");
-        Console.WriteLine(" --virtual <virtual file>    File from virtual platform");
+        Console.WriteLine(" --virtual <file> [<file>...] One or more virtual platform files");
+        Console.WriteLine(" --output <file>              Output merged FIT file");
         Console.WriteLine(" --gui                       Show GUI form");
         Environment.Exit(1); 
     }

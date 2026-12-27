@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("MoveActivity")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+3dad9164678c5313a90644d5d9f61c4c1de16e1d")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+cb255b78770ad093d6bdb4ce0015e5b29df11c65")]
 [assembly: System.Reflection.AssemblyProductAttribute("MoveActivity")]
 [assembly: System.Reflection.AssemblyTitleAttribute("MoveActivity")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

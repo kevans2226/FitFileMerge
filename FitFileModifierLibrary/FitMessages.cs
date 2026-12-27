@@ -38,6 +38,7 @@ namespace FitFileModifierLibrary
         public HashSet<string> RecordFieldNames = new HashSet<string>();
         public HashSet<string> RecordDeveloperFieldNames = new HashSet<string>();
         public List<GyroscopeDataMesg> GyroscopeData = new List<GyroscopeDataMesg>();
+        public List<Mesg> OtherMessages = new List<Mesg>();
         public SportMesg Sport; 
         public TrainingFileMesg TrainingFile;
         public SoftwareMesg Software;

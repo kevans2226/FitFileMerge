@@ -183,10 +183,10 @@ namespace FitFileModifierLibrary
                 case MesgNum.ZonesTarget:
                 case MesgNum.FileCreator:
                 case MesgNum.GyroscopeData:
-                case 288: 
-                case 22: 
+                case MesgNum.PowerZone:
                     break; 
                 default:
+                    Messages.OtherMessages.Add(e.mesg);
                     Debug.WriteLine(e.mesg.Num);
                     break; 
             }

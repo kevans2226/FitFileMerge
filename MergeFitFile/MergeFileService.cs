@@ -8,9 +8,11 @@ namespace MergeFitFile;
 public class MergeFileService
 {
     public delegate void ConsoleMessageEventHandler(object sender, string message);
+    public delegate void ProgressChangedEventHandler(object sender, decimal percentage);
 
     public event ConsoleMessageEventHandler ConsoleMessage;
-    public event ConsoleMessageEventHandler ConsoleErrorMessage; 
+    public event ConsoleMessageEventHandler ConsoleErrorMessage;
+    public event ProgressChangedEventHandler ProgressChanged;
 
     public async Task<int> MergeFiles(string bike, string virtualFile, string outputFilePath)
     {
@@ -34,7 +36,11 @@ public class MergeFileService
         FitFileLibrary library = new FitFileLibrary();
 
         library.ConsoleMessageEvent += async (sender, message) => { WriteToConsole(message); };
-        library.PercentageDoneEvent += async (sender, percentage) => { Console.WriteLine(percentage); };
+        library.PercentageDoneEvent += (sender, percentage) =>
+        {
+            ProgressChanged?.Invoke(this, percentage);
+            return Task.CompletedTask;
+        };
         FileStream bikeStream = new FileStream(bike, FileMode.Open);
 
         List<Stream> virtStream = new List<Stream>();

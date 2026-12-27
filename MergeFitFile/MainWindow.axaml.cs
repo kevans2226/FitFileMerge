@@ -3,6 +3,7 @@ using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 
 namespace MergeFitFile;
@@ -14,30 +15,32 @@ public partial class MainWindow : Window
         InitializeComponent();
     }
 
-    private async void BrowseFile1(object? sender, RoutedEventArgs e)
+    private async void BrowseBikeFile(object? sender, RoutedEventArgs e)
     {
         var files = await StorageProvider.OpenFilePickerAsync(
             new FilePickerOpenOptions
             {
-                Title = "Select File 1",
+                Title = "Select Bike File",
                 AllowMultiple = false
             });
 
         if (files.Count > 0)
-            File1TextBox.Text = files[0].Path.LocalPath;
+            BikeFileTextBox.Text = files[0].Path.LocalPath;
     }
 
-    private async void BrowseFile2(object? sender, RoutedEventArgs e)
+    private async void BrowseVirtualFiles(object? sender, RoutedEventArgs e)
     {
         var files = await StorageProvider.OpenFilePickerAsync(
             new FilePickerOpenOptions
             {
-                Title = "Select File 2",
-                AllowMultiple = false
+                Title = "Select Virtual Files",
+                AllowMultiple = true
             });
 
         if (files.Count > 0)
-            File2TextBox.Text = files[0].Path.LocalPath;
+            VirtualFilesTextBox.Text = string.Join(
+                Environment.NewLine,
+                files.Select(file => file.Path.LocalPath));
     }
 
     private async void BrowseOutput(object? sender, RoutedEventArgs e)
@@ -54,36 +57,59 @@ public partial class MainWindow : Window
 
     private async void CombineFiles(object? sender, RoutedEventArgs e)
     {
-        if (string.IsNullOrWhiteSpace(File1TextBox.Text) ||
-            string.IsNullOrWhiteSpace(File2TextBox.Text) ||
+        var virtualFiles = VirtualFilesTextBox.Text?
+            .Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .ToList() ?? [];
+
+        if (string.IsNullOrWhiteSpace(BikeFileTextBox.Text) ||
+            virtualFiles.Count == 0 ||
             string.IsNullOrWhiteSpace(OutputFileTextBox.Text))
         {
-            StatusText.Text = "Please select all three files.";
+            StatusText.Text = "Please select a bike file, at least one virtual file, and an output file.";
             return;
         }
 
         try
         {
+            CombineFilesButton.IsEnabled = false;
+            MergeProgressBar.IsVisible = true;
+            ProgressText.IsVisible = true;
+            MergeProgressBar.Value = 0;
+            ProgressText.Text = "0%";
+
             var service = new MergeFileService();
             service.ConsoleErrorMessage += (o, message) =>
             {
-                StatusText.Text = message + Environment.NewLine + StatusText.Text;
-                Task.Yield();
+                Dispatcher.UIThread.Post(() =>
+                    StatusText.Text = message + Environment.NewLine + StatusText.Text);
             };
             service.ConsoleMessage += (o, message) =>
             {
-                StatusText.Text = message + Environment.NewLine + StatusText.Text;
-                Task.Yield(); 
+                Dispatcher.UIThread.Post(() =>
+                    StatusText.Text = message + Environment.NewLine + StatusText.Text);
+            };
+            service.ProgressChanged += (o, percentage) =>
+            {
+                Dispatcher.UIThread.Post(() =>
+                {
+                    MergeProgressBar.Value = (double)percentage;
+                    ProgressText.Text = $"{decimal.Round(percentage, 0)}%";
+                });
             };
             StatusText.Text = ""; 
-            var result = await service.MergeFiles(File1TextBox.Text, File2TextBox.Text, OutputFileTextBox.Text); 
+            var result = await service.MergeFiles(BikeFileTextBox.Text, virtualFiles, OutputFileTextBox.Text);
             
-
             StatusText.Text += "Files combined successfully.";
         }
         catch (Exception ex)
         {
             StatusText.Text = $"Error: {ex.Message}";
+        }
+        finally
+        {
+            CombineFilesButton.IsEnabled = true;
+            if (MergeProgressBar.Value >= 100)
+                ProgressText.Text = "100%";
         }
     }
 }

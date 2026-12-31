@@ -1,5 +1,0 @@
-/Volumes/keithevans/dotnet/MoveActivity/FitFileModifierLibrary.dll
-/Volumes/keithevans/dotnet/MoveActivity/FitFileModifierLibrary.deps.json
-/Volumes/keithevans/dotnet/MoveActivity/FitFileModifierLibrary.pdb
-/Volumes/keithevans/dotnet/MoveActivity/Dynastream.Fit.Portable.dll
-/Volumes/keithevans/dotnet/MoveActivity/Dynastream.Fit.Portable.pdb

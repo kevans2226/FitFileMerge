@@ -96,6 +96,16 @@ public partial class MainWindow : Window
                     ProgressText.Text = $"{decimal.Round(percentage, 0)}%";
                 });
             };
+            service.ClimbDetected += (o, climb) =>
+            {
+                Dispatcher.UIThread.Post(() =>
+                {
+                    StatusText.Text =
+                        $"Climb: {climb.StartPositionMeters:F0}-{climb.EndPositionMeters:F0} m " +
+                        $"(avg {climb.AverageGradePercent:F1}%, max {climb.MaxGradePercent:F1}%)" +
+                        Environment.NewLine + StatusText.Text;
+                });
+            };
             StatusText.Text = ""; 
             var result = await service.MergeFiles(BikeFileTextBox.Text, virtualFiles, OutputFileTextBox.Text);
             

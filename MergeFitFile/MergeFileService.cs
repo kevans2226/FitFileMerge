@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using FitFileModifierLibrary;
 using System.IO; 
 using System; 
+using FitFileModifierLibrary.Data.Model;
 namespace MergeFitFile;
 
 public class MergeFileService
@@ -13,6 +14,7 @@ public class MergeFileService
     public event ConsoleMessageEventHandler ConsoleMessage;
     public event ConsoleMessageEventHandler ConsoleErrorMessage;
     public event ProgressChangedEventHandler ProgressChanged;
+    public event EventHandler<ClimbDetectedEventArgs> ClimbDetected;
 
     public async Task<int> MergeFiles(string bike, string virtualFile, string outputFilePath)
     {
@@ -36,6 +38,10 @@ public class MergeFileService
         FitFileLibrary library = new FitFileLibrary();
 
         library.ConsoleMessageEvent += async (sender, message) => { WriteToConsole(message); };
+        library.ClimbDetectedEvent += (sender, climb) =>
+        {
+            ClimbDetected?.Invoke(this, climb);
+        };
         library.PercentageDoneEvent += (sender, percentage) =>
         {
             ProgressChanged?.Invoke(this, percentage);

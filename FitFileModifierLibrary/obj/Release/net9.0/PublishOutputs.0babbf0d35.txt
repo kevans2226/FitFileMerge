@@ -1,5 +1,0 @@
-/Volumes/keithevans/dotnet/MergeFitFile/FitFileModifierLibrary.dll
-/Volumes/keithevans/dotnet/MergeFitFile/FitFileModifierLibrary.deps.json
-/Volumes/keithevans/dotnet/MergeFitFile/FitFileModifierLibrary.pdb
-/Volumes/keithevans/dotnet/MergeFitFile/Dynastream.Fit.Portable.dll
-/Volumes/keithevans/dotnet/MergeFitFile/Dynastream.Fit.Portable.pdb

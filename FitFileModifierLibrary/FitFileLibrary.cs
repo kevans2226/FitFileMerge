@@ -1,6 +1,7 @@
 ﻿using Dynastream.Fit;
 using System.Text;
 using FitFileModifierLibrary.Data.Activity;
+using FitFileModifierLibrary.Data.Model;
 using Activity = FitFileModifierLibrary.Data.Activity.Activity;
 
 namespace FitFileModifierLibrary
@@ -14,6 +15,7 @@ namespace FitFileModifierLibrary
         public event ConsoleMessageHandler ConsoleMessageEvent;
         public event PercentageDone PercentageDoneEvent;
         public event EventHandler FinsihedEvent;
+        public event EventHandler<ClimbDetectedEventArgs> ClimbDetectedEvent;
         /// <summary>
         /// Will add the FirstLapIndex to a multi sport that may not have it.
         /// </summary>
@@ -150,6 +152,8 @@ namespace FitFileModifierLibrary
             zwiftSegments = zwiftSegments
                 .OrderBy(segment => segment.StartTimestamp)
                 .ToList();
+
+            var detectedClimbs = new List<ClimbDetectedEventArgs>();
 
             float cumulativeVirtualDistance = 0;
             uint previousSegmentEnd = 0;
@@ -363,6 +367,154 @@ namespace FitFileModifierLibrary
                 newMessage.Add(newRec);
                 if (speed != null) previousTimeStamp = garminTimeStamp;
             }
+
+            var mergedClimbSamples = newMessage
+                .OfType<ExtendedRecordMesg>()
+                .Where(record =>
+                    record.GetFieldValue("Timestamp") != null &&
+                    record.GetDistance() != null &&
+                    (record.GetAltitude() != null || record.GetEnhancedAltitude() != null))
+                .Select(record =>
+                {
+                    var altitude = record.GetAltitude() ?? record.GetEnhancedAltitude();
+                    var lat = record.GetFieldValue("PositionLat");
+                    var lon = record.GetFieldValue("PositionLong");
+                    return new
+                    {
+                        Timestamp = (uint)record.GetFieldValue("Timestamp"),
+                        Distance = record.GetDistance()!.Value,
+                        Altitude = altitude!.Value,
+                        PositionLat = lat == null ? (int?)null : Convert.ToInt32(lat),
+                        PositionLong = lon == null ? (int?)null : Convert.ToInt32(lon)
+                    };
+                })
+                .GroupBy(sample => sample.Distance)
+                .Select(group => group.First())
+                .OrderBy(sample => sample.Distance)
+                .ToList();
+
+            var uphillWindows = new List<(float StartDistance, float EndDistance,
+                uint StartTimestamp, uint EndTimestamp,
+                int? StartPositionLat, int? StartPositionLong,
+                int? EndPositionLat, int? EndPositionLong)>();
+
+            for (var startIndex = 0; startIndex < mergedClimbSamples.Count; startIndex++)
+            {
+                var windowStart = mergedClimbSamples[startIndex];
+                var endIndex = startIndex + 1;
+                while (endIndex < mergedClimbSamples.Count &&
+                       mergedClimbSamples[endIndex].Distance - windowStart.Distance < 100)
+                {
+                    endIndex++;
+                }
+                if (endIndex >= mergedClimbSamples.Count) continue;
+
+                var windowEnd = mergedClimbSamples[endIndex];
+                var horizontalDistance = windowEnd.Distance - windowStart.Distance;
+                if (horizontalDistance < 50) continue;
+
+                var grade = (windowEnd.Altitude - windowStart.Altitude) /
+                            horizontalDistance * 100;
+                if (grade >= 2.5)
+                {
+                    uphillWindows.Add((
+                        windowStart.Distance,
+                        windowEnd.Distance,
+                        windowStart.Timestamp,
+                        windowEnd.Timestamp,
+                        windowStart.PositionLat,
+                        windowStart.PositionLong,
+                        windowEnd.PositionLat,
+                        windowEnd.PositionLong));
+                }
+            }
+
+            var climbRanges = new List<(float StartDistance, float EndDistance,
+                uint StartTimestamp, uint EndTimestamp,
+                int? StartPositionLat, int? StartPositionLong,
+                int? EndPositionLat, int? EndPositionLong)>();
+            foreach (var window in uphillWindows)
+            {
+                if (climbRanges.Count == 0)
+                {
+                    climbRanges.Add(window);
+                    continue;
+                }
+
+                var lastIndex = climbRanges.Count - 1;
+                var lastRange = climbRanges[lastIndex];
+                if (window.StartDistance <= lastRange.EndDistance + 100)
+                {
+                    climbRanges[lastIndex] = (
+                        lastRange.StartDistance,
+                        Math.Max(lastRange.EndDistance, window.EndDistance),
+                        lastRange.StartTimestamp,
+                        window.EndTimestamp,
+                        lastRange.StartPositionLat,
+                        lastRange.StartPositionLong,
+                        window.EndPositionLat,
+                        window.EndPositionLong);
+                }
+                else
+                {
+                    climbRanges.Add(window);
+                }
+            }
+
+            foreach (var range in climbRanges)
+            {
+                var climbSamplesInRange = mergedClimbSamples
+                    .Where(sample => sample.Distance >= range.StartDistance &&
+                                     sample.Distance <= range.EndDistance)
+                    .ToList();
+                if (climbSamplesInRange.Count < 2) continue;
+
+                var length = range.EndDistance - range.StartDistance;
+                var startAltitude = climbSamplesInRange[0].Altitude;
+                var endAltitude = climbSamplesInRange[^1].Altitude;
+                var gain = endAltitude - startAltitude;
+                var averageGrade = length > 0 ? gain / length * 100 : 0;
+
+                if (length < 250 || gain < 20 || averageGrade < 2.5) continue;
+
+                var maxGrade = 0d;
+                for (var index = 1; index < climbSamplesInRange.Count; index++)
+                {
+                    var previous = climbSamplesInRange[index - 1];
+                    var current = climbSamplesInRange[index];
+                    var sampleLength = current.Distance - previous.Distance;
+                    if (sampleLength <= 0 || sampleLength > 100) continue;
+
+                    var sampleGrade = (current.Altitude - previous.Altitude) /
+                                      sampleLength * 100;
+                    maxGrade = Math.Max(maxGrade, sampleGrade);
+                }
+
+                var climb = new ClimbDetectedEventArgs
+                {
+                    StartPositionMeters = range.StartDistance,
+                    EndPositionMeters = range.EndDistance,
+                    AverageGradePercent = averageGrade,
+                    MaxGradePercent = Math.Max(0, maxGrade),
+                    ElevationGainMeters = gain,
+                    LengthMeters = length,
+                    StartTimestamp = new Dynastream.Fit.DateTime(range.StartTimestamp).GetDateTime(),
+                    EndTimestamp = new Dynastream.Fit.DateTime(range.EndTimestamp).GetDateTime(),
+                    StartPositionLat = range.StartPositionLat,
+                    StartPositionLong = range.StartPositionLong,
+                    EndPositionLat = range.EndPositionLat,
+                    EndPositionLong = range.EndPositionLong
+                };
+                detectedClimbs.Add(climb);
+
+                await Log(
+                    $"Climb detected: {range.StartDistance:F0}-{range.EndDistance:F0} m; " +
+                    $"avg {averageGrade:F1}%, max {Math.Max(0, maxGrade):F1}%");
+                ClimbDetectedEvent?.Invoke(this, climb);
+            }
+
+            await Log($"Virtual elevation samples: {mergedClimbSamples.Count}; " +
+                      $"climbs detected: {detectedClimbs.Count}");
             if (PercentageDoneEvent != null) await PercentageDoneEvent.Invoke(this, 30);
             #endregion
 
@@ -714,8 +866,97 @@ namespace FitFileModifierLibrary
 
             newMessage.AddRange(fitGarmin.Messages.Events); 
             await Log($"Added Events {fitGarmin.Messages.Events.Count}");
-            newMessage.AddRange(fitGarmin.Messages.ClimbPros);
-            await Log($"Addded Climb Pros {fitGarmin.Messages.ClimbPros.Count}");
+            ushort climbNumber = 1;
+            foreach (var climb in detectedClimbs)
+            {
+                var recordsAtDistance = newMessage
+                    .OfType<ExtendedRecordMesg>()
+                    .Where(record =>
+                        record.GetDistance() != null &&
+                        record.GetFieldValue("Timestamp") != null)
+                    .ToList();
+
+                var startRecord = recordsAtDistance
+                    .OrderBy(record =>
+                        Math.Abs(record.GetDistance()!.Value - climb.StartPositionMeters))
+                    .FirstOrDefault();
+                var endRecord = recordsAtDistance
+                    .OrderBy(record =>
+                        Math.Abs(record.GetDistance()!.Value - climb.EndPositionMeters))
+                    .FirstOrDefault();
+                if (startRecord == null || endRecord == null) continue;
+
+                var startTimestamp = startRecord.GetTimestamp();
+                var endTimestamp = endRecord.GetTimestamp();
+                if (startTimestamp == null || endTimestamp == null) continue;
+
+                byte climbCategory;
+                if (climb.AverageGradePercent >= 8) climbCategory = 4;
+                else if (climb.AverageGradePercent >= 6) climbCategory = 3;
+                else if (climb.AverageGradePercent >= 4) climbCategory = 2;
+                else if (climb.AverageGradePercent >= 2.5) climbCategory = 1;
+                else climbCategory = 0;
+
+                var approachDistance = Math.Max(0, climb.StartPositionMeters - 100);
+                var approachRecord = recordsAtDistance
+                    .OrderBy(record =>
+                        Math.Abs(record.GetDistance()!.Value - approachDistance))
+                    .FirstOrDefault();
+                if (approachRecord?.GetTimestamp() != null)
+                {
+                    var approachClimb = new ClimbProMesg();
+                    approachClimb.SetTimestamp(approachRecord.GetTimestamp());
+                    approachClimb.SetClimbNumber(climbNumber);
+                    approachClimb.SetClimbProEvent(ClimbProEvent.Approach);
+                    approachClimb.SetClimbCategory(climbCategory);
+                    approachClimb.SetCurrentDist(approachRecord.GetDistance());
+                    approachClimb.SetPositionLat(approachRecord.GetFieldValue("PositionLat") == null
+                        ? null
+                        : Convert.ToInt32(approachRecord.GetFieldValue("PositionLat")));
+                    approachClimb.SetPositionLong(approachRecord.GetFieldValue("PositionLong") == null
+                        ? null
+                        : Convert.ToInt32(approachRecord.GetFieldValue("PositionLong")));
+                    newMessage.Add(approachClimb);
+                }
+
+                var startClimb = new ClimbProMesg
+                {
+                };
+                startClimb.SetTimestamp(startTimestamp);
+                startClimb.SetClimbNumber(climbNumber);
+                startClimb.SetClimbProEvent(ClimbProEvent.Start);
+                startClimb.SetClimbCategory(climbCategory);
+                startClimb.SetCurrentDist(0);
+                startClimb.SetPositionLat(startRecord.GetFieldValue("PositionLat") == null
+                    ? null
+                    : Convert.ToInt32(startRecord.GetFieldValue("PositionLat")));
+                startClimb.SetPositionLong(startRecord.GetFieldValue("PositionLong") == null
+                    ? null
+                    : Convert.ToInt32(startRecord.GetFieldValue("PositionLong")));
+
+                var completeClimb = new ClimbProMesg
+                {
+                };
+                completeClimb.SetTimestamp(endTimestamp);
+                completeClimb.SetClimbNumber(climbNumber);
+                completeClimb.SetClimbProEvent(ClimbProEvent.Complete);
+                completeClimb.SetClimbCategory(climbCategory);
+                completeClimb.SetCurrentDist(climb.LengthMeters);
+                completeClimb.SetPositionLat(endRecord.GetFieldValue("PositionLat") == null
+                    ? null
+                    : Convert.ToInt32(endRecord.GetFieldValue("PositionLat")));
+                completeClimb.SetPositionLong(endRecord.GetFieldValue("PositionLong") == null
+                    ? null
+                    : Convert.ToInt32(endRecord.GetFieldValue("PositionLong")));
+
+                newMessage.Add(startClimb);
+                newMessage.Add(completeClimb);
+                climbNumber++;
+
+                await Log(
+                    $"Created ClimbPro messages {climbNumber - 1}: " +
+                    $"{climb.StartPositionMeters:F0}-{climb.EndPositionMeters:F0} m");
+            }
             newMessage.AddRange(fitGarmin.Messages.HeartRateVariabilites);
             await Log($"Added Heart Rate Variabilities {fitGarmin.Messages.HeartRateVariabilites.Count}");
             newMessage.AddRange(fitGarmin.Messages.HeartRates);
@@ -948,13 +1189,6 @@ namespace FitFileModifierLibrary
                     var maxAltitude = altitudeRecords.Average(o => o.GetEnhancedAltitude());
                     #endregion
 
-
-#if DEBUG
-                    firstLapRecord.Fields.ToList().ForEach(f =>
-                    {
-                        Console.WriteLine($" {f.Name}  {firstLapRecord.GetFieldValue(f.Name)}");
-                    });
-#endif
                     var lastRecord = lapRecords.Where(o => o.GetFieldValue("Timestamp") != null).Last();
                     var timeStamp = lastRecord.GetFieldValue("Timestamp");
 
